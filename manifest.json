@@ -1,0 +1,24 @@
+{
+  "name": "DEAD AIR — HVAC Night Shift",
+  "short_name": "DEAD AIR",
+  "description": "FNaF-style animated HVAC horror game built for iPhone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05080b",
+  "theme_color": "#06090c",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
