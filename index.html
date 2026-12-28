@@ -1,0 +1,3779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DEAD AIR">
+<meta name="theme-color" content="#06090c">
+<meta name="description" content="DEAD AIR: An iPhone-friendly FNaF-style animated horror game set inside Sub-Basement HVAC Control Booth B4.">
+<title>DEAD AIR — HVAC Night Shift</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071016'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Cg fill='%237dd3fc'%3E%3Cellipse cx='32' cy='18' rx='5' ry='10'/%3E%3Cellipse cx='32' cy='46' rx='5' ry='10'/%3E%3Cellipse cx='18' cy='32' rx='10' ry='5'/%3E%3Cellipse cx='46' cy='32' rx='10' ry='5'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%23071016' stroke='%23bae6fd' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #05080b;
+    color: #d7e3dc;
+    font-family: "SF Mono", "Menlo", "Consolas", "Courier New", monospace;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  #game-root {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    background: #05080b;
+  }
+
+  #game-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Subtle CRT scanline & vignette layer */
+  #screen-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, transparent 52%, rgba(2, 5, 8, 0.72) 100%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.14) 0px,
+        rgba(0, 0, 0, 0.14) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    z-index: 4;
+  }
+
+  /* Safe-area HUD wrapper */
+  .hud-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .hud-layer.hidden,
+  .overlay.hidden {
+    display: none !important;
+  }
+
+  /* Top status bar during gameplay */
+  .hud-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hud-panel {
+    background: rgba(9, 14, 18, 0.76);
+    border: 1px solid rgba(154, 186, 174, 0.25);
+    border-radius: 8px;
+    padding: 6px 10px;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  }
+
+  .clock-time {
+    font-family: "Impact", "Arial Narrow", "Helvetica Neue", system-ui, sans-serif;
+    font-size: clamp(20px, 4.8vw, 28px);
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: #ecf5f0;
+    text-shadow: 0 0 12px rgba(134, 239, 172, 0.25);
+  }
+
+  .clock-night {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: #88a497;
+    margin-top: 3px;
+    text-transform: uppercase;
+  }
+
+  .hud-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    pointer-events: auto;
+  }
+
+  .vent-seal-btn {
+    pointer-events: auto;
+    appearance: none;
+    border: 1.5px solid rgba(180, 198, 190, 0.4);
+    background: linear-gradient(180deg, rgba(24, 34, 40, 0.92), rgba(11, 17, 22, 0.94));
+    color: #cfe0d6;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 9px 14px;
+    min-height: 44px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .vent-seal-btn:active {
+    transform: scale(0.95);
+  }
+
+  .vent-seal-btn .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #3d524c;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+    flex-shrink: 0;
+  }
+
+  .vent-seal-btn.closed {
+    background: linear-gradient(180deg, rgba(16, 86, 54, 0.95), rgba(9, 46, 31, 0.96));
+    border-color: rgba(74, 222, 128, 0.78);
+    color: #dcfce7;
+  }
+
+  .vent-seal-btn.closed .dot {
+    background: #4ade80;
+    box-shadow: 0 0 10px #4ade80;
+  }
+
+  .vent-seal-btn.alert {
+    border-color: #f87171;
+    animation: alertPulse 0.45s infinite alternate;
+  }
+
+  @keyframes alertPulse {
+    from {
+      background: linear-gradient(180deg, rgba(110, 20, 20, 0.94), rgba(50, 10, 10, 0.96));
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+    }
+    to {
+      background: linear-gradient(180deg, rgba(190, 34, 34, 0.96), rgba(95, 16, 16, 0.96));
+      box-shadow: 0 0 24px rgba(248, 113, 113, 0.95);
+    }
+  }
+
+  .hud-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    pointer-events: auto;
+  }
+
+  .hud-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    pointer-events: auto;
+    appearance: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
+    border: 1px solid rgba(154, 186, 174, 0.3);
+    background: rgba(12, 18, 22, 0.8);
+    color: #c7d9cf;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+
+  .temp-pill {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #8ee0ff;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .temp-pill.warm { color: #fbbf24; }
+  .temp-pill.hot { color: #f87171; animation: blink 0.45s infinite alternate; }
+
+  @keyframes blink {
+    from { opacity: 1; }
+    to { opacity: 0.45; }
+  }
+
+  /* Side hardware switch panels (Left/Right Blast Damper & Light) */
+  .side-controls {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto;
+    z-index: 12;
+  }
+
+  .side-controls.left {
+    left: max(8px, env(safe-area-inset-left));
+  }
+
+  .side-controls.right {
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .side-controls.hidden {
+    display: none !important;
+  }
+
+  .switch-box {
+    background: linear-gradient(180deg, rgba(32, 39, 44, 0.86), rgba(14, 19, 23, 0.92));
+    border: 1.5px solid rgba(154, 174, 168, 0.3);
+    border-radius: 10px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .hw-btn {
+    appearance: none;
+    width: 60px;
+    min-height: 58px;
+    border-radius: 8px;
+    border: 2px solid rgba(120, 140, 134, 0.35);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #dbe7e0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-transform: uppercase;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.07s ease, filter 0.12s ease, border-color 0.12s ease;
+    position: relative;
+  }
+
+  .hw-btn:active {
+    transform: scale(0.93);
+  }
+
+  .hw-btn .led {
+    width: 12px;
+    height: 5px;
+    border-radius: 2px;
+    background: #232b2d;
+    border: 1px solid rgba(0, 0, 0, 0.6);
+  }
+
+  .hw-btn.door {
+    background: linear-gradient(180deg, #5f1d1d, #320e0e);
+    border-color: rgba(248, 113, 113, 0.45);
+  }
+  .hw-btn.door .led { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+  .hw-btn.door.active {
+    background: linear-gradient(180deg, #1b6d43, #0e3d26);
+    border-color: rgba(74, 222, 128, 0.85);
+    box-shadow: 0 0 16px rgba(34, 197, 94, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.2);
+  }
+  .hw-btn.door.active .led { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+  .hw-btn.light {
+    background: linear-gradient(180deg, #2b353c, #171d22);
+    border-color: rgba(186, 212, 222, 0.35);
+  }
+  .hw-btn.light .led { background: #4b5c66; }
+  .hw-btn.light.active {
+    background: linear-gradient(180deg, #c28e27, #7a5411);
+    border-color: rgba(253, 224, 71, 0.9);
+    color: #fffbeb;
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.32);
+  }
+  .hw-btn.light.active .led { background: #fef08a; box-shadow: 0 0 8px #fef08a; }
+
+  .hw-btn.danger-hint {
+    animation: edgeHint 0.55s infinite alternate;
+  }
+
+  @keyframes edgeHint {
+    from { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.25); }
+    to { box-shadow: 0 0 16px 2px rgba(248, 113, 113, 0.85); }
+  }
+
+  /* Bottom bar: power meter + quick pan + BMS camera tab */
+  .hud-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+  }
+
+  .hud-bottom-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .power-block {
+    min-width: 122px;
+  }
+
+  .power-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: #8fa69b;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .power-val {
+    font-family: "Impact", "Arial Narrow", system-ui, sans-serif;
+    font-size: 20px;
+    color: #e6f4ec;
+    letter-spacing: 0.04em;
+  }
+
+  .power-val.low { color: #fbbf24; }
+  .power-val.crit { color: #f87171; animation: blink 0.35s infinite alternate; }
+
+  .usage-row {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .usage-label {
+    font-size: 10px;
+    color: #7d968a;
+    margin-right: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  .usage-bar {
+    width: 9px;
+    height: 12px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .usage-bar.on-g { background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, 0.55); }
+  .usage-bar.on-y { background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.55); }
+  .usage-bar.on-r { background: #f87171; box-shadow: 0 0 8px rgba(248, 113, 113, 0.7); }
+
+  /* Quick snap pan pills (great for portrait iPhone!) */
+  .pan-pills {
+    display: flex;
+    gap: 4px;
+    pointer-events: auto;
+    background: rgba(8, 13, 17, 0.78);
+    border: 1px solid rgba(154, 186, 174, 0.25);
+    border-radius: 8px;
+    padding: 3px;
+  }
+
+  .pan-pill {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #87a296;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 7px 10px;
+    min-width: 40px;
+    border-radius: 5px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .pan-pill.active {
+    background: rgba(74, 222, 128, 0.18);
+    color: #dcfce7;
+  }
+
+  .pan-pill.warn::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f87171;
+    box-shadow: 0 0 8px #f87171;
+    animation: blink 0.35s infinite alternate;
+  }
+
+  .pan-pills.hidden {
+    display: none !important;
+  }
+
+  /* Dispatch / Tip Toast */
+  .dispatch-note {
+    position: absolute;
+    left: 50%;
+    bottom: max(142px, calc(env(safe-area-inset-bottom) + 134px));
+    transform: translateX(-50%);
+    max-width: min(92vw, 440px);
+    background: rgba(14, 22, 24, 0.9);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.38;
+    color: #fef3c7;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 14;
+  }
+
+  .dispatch-note strong {
+    color: #fde047;
+    letter-spacing: 0.06em;
+  }
+
+  .dispatch-note.hidden { display: none !important; }
+
+  /* BMS Camera Tablet Toggle Bar */
+  .cam-toggle-wrap {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    pointer-events: auto;
+    gap: 8px;
+  }
+
+  .cam-toggle-btn {
+    pointer-events: auto;
+    appearance: none;
+    width: min(92%, 340px);
+    min-height: 48px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(134, 239, 172, 0.48);
+    background: linear-gradient(180deg, rgba(22, 34, 30, 0.9), rgba(10, 17, 15, 0.94));
+    color: #dcfce7;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+
+  .cam-toggle-btn:active {
+    transform: scale(0.97);
+  }
+
+  .cam-toggle-btn.open {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: linear-gradient(180deg, rgba(46, 36, 16, 0.92), rgba(24, 19, 10, 0.95));
+    color: #fef3c7;
+  }
+
+  .cam-toggle-btn .badge {
+    display: none;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.06em;
+    animation: blink 0.4s infinite alternate;
+  }
+
+  .cam-toggle-btn.alert .badge {
+    display: inline-block;
+  }
+
+  /* Camera Tablet Overlay Controls */
+  #cam-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding:
+      max(72px, calc(env(safe-area-inset-top) + 60px))
+      max(12px, env(safe-area-inset-right))
+      max(146px, calc(env(safe-area-inset-bottom) + 138px))
+      max(12px, env(safe-area-inset-left));
+  }
+
+  #cam-overlay.hidden { display: none !important; }
+
+  .cam-hud-bottom {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .cam-action-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .cam-purge-btn {
+    appearance: none;
+    border: 1.5px solid #38bdf8;
+    background: linear-gradient(180deg, rgba(12, 74, 110, 0.92), rgba(7, 40, 62, 0.96));
+    color: #e0f2fe;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    padding: 10px 14px;
+    min-height: 44px;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    text-transform: uppercase;
+  }
+
+  .cam-purge-btn:active { transform: scale(0.95); }
+  .cam-purge-btn.urgent {
+    border-color: #f87171;
+    background: linear-gradient(180deg, rgba(185, 28, 28, 0.94), rgba(90, 14, 14, 0.96));
+    animation: alertPulse 0.45s infinite alternate;
+  }
+  .cam-purge-btn.hidden { display: none !important; }
+
+  .cam-status-tag {
+    background: rgba(6, 12, 10, 0.8);
+    border: 1px solid rgba(74, 222, 128, 0.32);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11px;
+    color: #86efac;
+    letter-spacing: 0.08em;
+    max-width: 210px;
+  }
+
+  /* Duct schematic minimap */
+  .duct-map {
+    pointer-events: auto;
+    width: min(260px, 60vw);
+    background: rgba(5, 11, 9, 0.88);
+    border: 1.5px solid rgba(74, 222, 128, 0.42);
+    border-radius: 8px;
+    padding: 8px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.7);
+    margin-left: auto;
+  }
+
+  .duct-map-title {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: #6ee7b7;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .cam-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    position: relative;
+  }
+
+  .cam-btn {
+    appearance: none;
+    border: 1px solid rgba(134, 239, 172, 0.35);
+    background: rgba(14, 27, 22, 0.9);
+    color: #9ae6b4;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 8px 4px;
+    min-height: 40px;
+    border-radius: 5px;
+    cursor: pointer;
+    position: relative;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .cam-btn span {
+    display: block;
+    font-size: 9px;
+    font-weight: 400;
+    color: #6fa388;
+    margin-top: 2px;
+  }
+
+  .cam-btn.active {
+    background: rgba(34, 197, 94, 0.28);
+    border-color: #4ade80;
+    color: #f0fdf4;
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.4);
+  }
+  .cam-btn.active span { color: #bbf7d0; }
+
+  .cam-btn.motion::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #fbbf24;
+    box-shadow: 0 0 8px #fbbf24;
+    animation: blink 0.38s infinite alternate;
+  }
+
+  .cam-btn.danger::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 10px #ef4444;
+    animation: blink 0.22s infinite alternate;
+  }
+
+  .cam-btn.you-cell {
+    border-style: dashed;
+    border-color: rgba(250, 204, 21, 0.45);
+    color: #fde047;
+    background: rgba(32, 26, 10, 0.65);
+    pointer-events: none;
+  }
+
+  .cam-btn.cam7-span {
+    grid-column: span 2;
+  }
+
+  /* Defrost emergency button when Freon invades */
+  #defrost-btn {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 16;
+    appearance: none;
+    border: 2px solid #7dd3fc;
+    background: rgba(8, 47, 73, 0.94);
+    color: #e0f2fe;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    padding: 16px 26px;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 0 36px rgba(56, 189, 248, 0.8);
+    animation: alertPulse 0.35s infinite alternate;
+  }
+  #defrost-btn.hidden { display: none !important; }
+
+  /* Full-screen Menu / Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(20px, env(safe-area-inset-right))
+      max(22px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
+    background: radial-gradient(circle at 50% 42%, rgba(8, 16, 20, 0.25) 0%, rgba(4, 7, 10, 0.78) 100%);
+  }
+
+  .title-card {
+    width: min(100%, 420px);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    color: #7dd3fc;
+    text-transform: uppercase;
+    opacity: 0.9;
+  }
+
+  .game-title {
+    margin: 0;
+    font-family: "Impact", "Arial Narrow", "Helvetica Neue", system-ui, sans-serif;
+    font-size: clamp(54px, 15vw, 84px);
+    line-height: 0.92;
+    letter-spacing: 0.06em;
+    color: #eef6f1;
+    text-shadow:
+      0 0 28px rgba(56, 189, 248, 0.32),
+      0 6px 0 rgba(14, 24, 30, 0.95),
+      0 14px 36px rgba(0, 0, 0, 0.85);
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    color: #9bb5aa;
+    text-transform: uppercase;
+  }
+
+  .night-strip {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 4px;
+  }
+
+  .night-chip {
+    appearance: none;
+    border: 1px solid rgba(154, 186, 174, 0.35);
+    background: rgba(10, 17, 22, 0.82);
+    color: #b4cabe;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 12px;
+    min-width: 52px;
+    border-radius: 7px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .night-chip.selected {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: #7dd3fc;
+    color: #f0f9ff;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.3);
+  }
+
+  .night-chip .star {
+    color: #facc15;
+    font-size: 10px;
+    margin-left: 2px;
+  }
+
+  .primary-btn {
+    appearance: none;
+    width: min(100%, 280px);
+    min-height: 54px;
+    border-radius: 10px;
+    border: 2px solid #7dd3fc;
+    background: linear-gradient(180deg, #164e63, #0b2936);
+    color: #f0f9ff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(56, 189, 248, 0.25);
+    transition: transform 0.08s ease;
+  }
+  .primary-btn:active { transform: scale(0.96); }
+
+  .secondary-btn {
+    appearance: none;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 8px;
+    border: 1px solid rgba(154, 186, 174, 0.4);
+    background: rgba(14, 21, 26, 0.86);
+    color: #cfe0d6;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .secondary-btn:active { transform: scale(0.96); }
+
+  .menu-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+
+  .mini-brief {
+    margin-top: 8px;
+    max-width: 350px;
+    font-size: 12px;
+    line-height: 1.48;
+    color: #93aba0;
+    background: rgba(7, 12, 16, 0.72);
+    border: 1px solid rgba(154, 186, 174, 0.18);
+    border-radius: 8px;
+    padding: 10px 13px;
+  }
+
+  /* Game Over & Win Panels */
+  .report-card {
+    width: min(100%, 390px);
+    background: rgba(8, 12, 15, 0.92);
+    border: 1.5px solid rgba(248, 113, 113, 0.45);
+    border-radius: 12px;
+    padding: 22px 20px;
+    text-align: center;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .report-card.win {
+    border-color: rgba(250, 204, 21, 0.65);
+    background: rgba(12, 16, 14, 0.9);
+  }
+
+  .report-title {
+    margin: 0;
+    font-family: "Impact", "Arial Narrow", system-ui, sans-serif;
+    font-size: clamp(32px, 8vw, 44px);
+    letter-spacing: 0.08em;
+    color: #f87171;
+  }
+  .report-card.win .report-title { color: #fde047; }
+
+  .report-meta {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #b7cbc0;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  @media (min-width: 720px) and (orientation: landscape) {
+    .hw-btn {
+      width: 68px;
+      min-height: 66px;
+      font-size: 12px;
+    }
+    .pan-pills {
+      display: none;
+    }
+    .duct-map {
+      width: 280px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="game-root">
+  <canvas id="game-canvas" aria-label="DEAD AIR HVAC Horror Game Viewport"></canvas>
+  <div id="screen-fx"></div>
+
+  <!-- ACTIVE GAMEPLAY HUD -->
+  <div id="hud" class="hud-layer hidden">
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div id="clock-time" class="clock-time">12 AM</div>
+        <div id="clock-night" class="clock-night">NIGHT 1 • B4</div>
+      </div>
+
+      <div class="hud-center">
+        <button id="vent-seal-btn" class="vent-seal-btn" type="button" aria-label="Toggle Overhead Ceiling Vent Seal">
+          <span class="dot"></span>
+          <span id="vent-seal-label">VENT OPEN</span>
+        </button>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-actions">
+          <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle Audio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+          <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause Game"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
+        </div>
+        <div class="hud-panel" style="padding: 4px 8px;">
+          <div id="temp-readout" class="temp-pill">68°F</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-bottom-row">
+        <div class="hud-panel power-block">
+          <div class="power-label">
+            <span>POWER</span>
+            <span id="power-val" class="power-val">100%</span>
+          </div>
+          <div class="usage-row" aria-label="Power draw load">
+            <span class="usage-label">LOAD</span>
+            <div class="usage-bar" data-bar="1"></div>
+            <div class="usage-bar" data-bar="2"></div>
+            <div class="usage-bar" data-bar="3"></div>
+            <div class="usage-bar" data-bar="4"></div>
+            <div class="usage-bar" data-bar="5"></div>
+          </div>
+        </div>
+
+        <div id="pan-pills" class="pan-pills" aria-label="Quick view snap">
+          <button id="pan-left-btn" class="pan-pill" type="button">L</button>
+          <button id="pan-center-btn" class="pan-pill active" type="button">MID</button>
+          <button id="pan-right-btn" class="pan-pill" type="button">R</button>
+        </div>
+      </div>
+
+      <div class="cam-toggle-wrap">
+        <button id="cam-toggle-btn" class="cam-toggle-btn" type="button" aria-label="Toggle BMS Security Cameras">
+          <span id="cam-toggle-arrow">▲</span>
+          <span id="cam-toggle-text">BMS CAMERAS</span>
+          <span class="badge">MOTION</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDE HARDWARE PANELS -->
+  <div id="left-controls" class="side-controls left hidden">
+    <div class="switch-box">
+      <button id="left-door-btn" class="hw-btn door" type="button" aria-label="Left Intake Blast Damper">
+        <span class="led"></span>
+        <span>DAMP</span>
+      </button>
+      <button id="left-light-btn" class="hw-btn light" type="button" aria-label="Left Intake Duct Light">
+        <span class="led"></span>
+        <span>LITE</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="right-controls" class="side-controls right hidden">
+    <div class="switch-box">
+      <button id="right-door-btn" class="hw-btn door" type="button" aria-label="Right Exhaust Fire Damper">
+        <span class="led"></span>
+        <span>DAMP</span>
+      </button>
+      <button id="right-light-btn" class="hw-btn light" type="button" aria-label="Right Exhaust Duct Light">
+        <span class="led"></span>
+        <span>LITE</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Night 1 Dispatch Note -->
+  <div id="dispatch-note" class="dispatch-note hidden" role="status">
+    <strong>DISPATCH:</strong> Swipe to check ducts. Flick <strong>LITE</strong> &amp; slam <strong>DAMP</strong> when eyes show. Watch <strong>CAM 05</strong> &amp; hit <strong>VENT SEAL</strong> if Coil crawls overhead!
+  </div>
+
+  <!-- CAMERA TABLET OVERLAY -->
+  <div id="cam-overlay" class="hidden">
+    <div class="cam-hud-bottom">
+      <div class="cam-action-box">
+        <button id="cam-purge-btn" class="cam-purge-btn hidden" type="button">VENT FREON [R-22]</button>
+        <div id="cam-status-tag" class="cam-status-tag">BMS FEED • NOMINAL</div>
+      </div>
+
+      <div class="duct-map" aria-label="Ductwork Camera Map">
+        <div class="duct-map-title">
+          <span>DUCT SCHEMATIC • B4</span>
+          <span id="cam-signal">● LIVE</span>
+        </div>
+        <div class="cam-grid">
+          <button class="cam-btn" data-cam="0" type="button">CAM 01<span>ROOF</span></button>
+          <button class="cam-btn" data-cam="4" type="button">CAM 05<span>FILTER</span></button>
+          <button class="cam-btn" data-cam="1" type="button">CAM 02<span>BOILER</span></button>
+          <button class="cam-btn" data-cam="2" type="button">CAM 03<span>WEST</span></button>
+          <button class="cam-btn" data-cam="5" type="button">CAM 06<span>TRUNK</span></button>
+          <button class="cam-btn" data-cam="3" type="button">CAM 04<span>EAST</span></button>
+          <button class="cam-btn cam7-span" data-cam="6" type="button">CAM 07<span>REFRIGERANT LOCKER</span></button>
+          <div class="cam-btn you-cell">YOU<span>BOOTH</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emergency Freon Defrost Button -->
+  <button id="defrost-btn" class="hidden" type="button">⚠ TAP TO DEFROST</button>
+
+  <!-- TITLE SCREEN -->
+  <div id="menu-overlay" class="overlay">
+    <div class="title-card">
+      <div class="eyebrow">Sub-Basement Mechanical Room 04</div>
+      <h1 class="game-title">DEAD AIR</h1>
+      <p class="subtitle">HVAC Night Shift • 1987</p>
+
+      <div id="night-strip" class="night-strip" aria-label="Select Night"></div>
+
+      <button id="start-btn" class="primary-btn" type="button">Clock In (12 AM)</button>
+
+      <div class="menu-controls">
+        <button id="menu-mute-btn" class="secondary-btn" type="button">Audio: On</button>
+        <button id="howto-btn" class="secondary-btn" type="button">Manual</button>
+      </div>
+
+      <div id="howto-panel" class="mini-brief hidden">
+        <strong>SURVIVE 12 AM – 6 AM</strong><br>
+        • <strong>LEFT / RIGHT DUCTS:</strong> Flick <em>LITE</em>. Slam <em>DAMP</em> when Chiller-01 (cyan) or Furnace-9 (orange) stares in.<br>
+        • <strong>OVERHEAD TRUNK:</strong> Watch <em>CAM 05 (Filter Bay)</em>. If Coil rips out, tap <em>VENT SEAL</em>.<br>
+        • <strong>REFRIGERANT:</strong> Starting Night 2, open <em>CAM 07</em> to <em>VENT FREON</em> before frost fills the booth.<br>
+        • <strong>AIRFLOW:</strong> Closed dampers trap heat. Don't hit 100°F or 0% power.
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="report-card" style="border-color: rgba(154,186,174,0.45);">
+      <h2 class="report-title" style="color:#eef6f1;">PAUSED</h2>
+      <div id="pause-meta" class="report-meta">Shift suspended • Control Booth B4</div>
+      <div class="btn-row">
+        <button id="resume-btn" class="primary-btn" style="width:180px; min-height:48px;" type="button">Resume</button>
+        <button id="pause-menu-btn" class="secondary-btn" type="button">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="report-card">
+      <div class="eyebrow" style="color:#fca5a5;">Incident Log #1987-B4</div>
+      <h2 class="report-title">SYSTEM FAILURE</h2>
+      <div id="gameover-meta" class="report-meta">Unit fault detected.</div>
+      <div class="btn-row">
+        <button id="retry-btn" class="primary-btn" style="width:180px; min-height:48px;" type="button">Retry Shift</button>
+        <button id="go-menu-btn" class="secondary-btn" type="button">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 AM VICTORY OVERLAY -->
+  <div id="win-overlay" class="overlay hidden">
+    <div class="report-card win">
+      <div class="eyebrow" style="color:#fde047;">Morning Shift Relieved</div>
+      <h2 id="win-title" class="report-title">6:00 AM</h2>
+      <div id="win-meta" class="report-meta">You survived Night 1.</div>
+      <div class="btn-row">
+        <button id="next-night-btn" class="primary-btn" style="width:200px; min-height:48px;" type="button">Next Night</button>
+        <button id="win-menu-btn" class="secondary-btn" type="button">Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   *  CONFIGURATION & NIGHT BALANCING
+   * ========================================================================= */
+  const NIGHT_DURATION = 75; // seconds (12.5s per hour, crisp & intense on mobile)
+  const HOUR_LEN = NIGHT_DURATION / 6;
+  const CAM_NAMES = [
+    'CAM 01 • ROOFTOP CONDENSER',
+    'CAM 02 • BOILER VAULT',
+    'CAM 03 • WEST PLENUM DUCT',
+    'CAM 04 • EAST HEAT STACK',
+    'CAM 05 • FILTER BAY (MERV-13)',
+    'CAM 06 • OVERHEAD MAIN TRUNK',
+    'CAM 07 • REFRIGERANT LOCKER'
+  ];
+
+  // Classic FNaF-style AI levels (0-20) tuned for exciting, fair mobile play
+  const NIGHT_CONFIG = [
+    null,
+    { chiller: 3,  furnace: 2,  coil: 2,  freon: 0,  doorGrace: 6.5, coilGrace: 4.8, baseDrain: 0.56, label: 'Night 1 — Commissioning' },
+    { chiller: 6,  furnace: 5,  coil: 5,  freon: 3,  doorGrace: 5.4, coilGrace: 4.2, baseDrain: 0.60, label: 'Night 2 — Pressure Drop' },
+    { chiller: 10, furnace: 9,  coil: 8,  freon: 6,  doorGrace: 4.6, coilGrace: 3.7, baseDrain: 0.64, label: 'Night 3 — Condenser Freeze' },
+    { chiller: 14, furnace: 13, coil: 12, freon: 10, doorGrace: 3.9, coilGrace: 3.2, baseDrain: 0.68, label: 'Night 4 — Thermal Runaway' },
+    { chiller: 18, furnace: 17, coil: 15, freon: 13, doorGrace: 3.3, coilGrace: 2.7, baseDrain: 0.72, label: 'Night 5 — Dead Air' }
+  ];
+
+  const STORAGE_KEY = 'dead_air_hvac_save_v1';
+  let saveData = { unlocked: 1, stars: {} };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.unlocked === 'number') saveData = parsed;
+    }
+  } catch (_) {}
+
+  function persistSave() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
+  }
+
+  /* =========================================================================
+   *  SYNTHESIZED WEB AUDIO HORROR ENGINE (zero external files, iOS safe)
+   * ========================================================================= */
+  const Sound = (() => {
+    let ctx = null;
+    let master = null;
+    let compressor = null;
+    let noiseBuf = null;
+    let muted = false;
+    let droneGain = null;
+    let droneOsc1 = null;
+    let droneOsc2 = null;
+    let droneOsc3 = null;
+    let airGain = null;
+    let airFilter = null;
+    let airSrc = null;
+    let buzzGain = null;
+    let buzzOsc = null;
+    let started = false;
+    let silentEl = null;
+
+    // Last ambience values to avoid spamming setTargetAtTime at 60fps (Safari quirk)
+    let lastDrone = -1;
+    let lastBuzz = -1;
+    let lastPitch = -1;
+    let lastAmbTime = 0;
+
+    function createNoiseBuffer(audioCtx) {
+      const len = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.06 * white) / 1.06;
+        lastOut = data[i];
+        data[i] *= 2.6;
+      }
+      return buf;
+    }
+
+    function activateIOSPlaybackSession() {
+      // iOS 17+: allow Web Audio even when the physical Silent switch is on
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch (_) {}
+      // iOS 14-16 fallback: unlock HTMLAudio channel with tiny silent WAV
+      try {
+        if (!silentEl) {
+          silentEl = document.createElement('audio');
+          silentEl.setAttribute('playsinline', '');
+          silentEl.setAttribute('webkit-playsinline', '');
+          silentEl.loop = true;
+          silentEl.volume = 0.01;
+          silentEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        }
+        if (!muted && silentEl.paused) {
+          const p = silentEl.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function ensureRunning() {
+      if (!ctx) return false;
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        try {
+          const p = ctx.resume();
+          if (p && p.catch) p.catch(() => {});
+        } catch (_) {}
+      }
+      return true;
+    }
+
+    function kickSilentBuffer() {
+      if (!ctx) return;
+      try {
+        const b = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        s.connect(ctx.destination);
+        s.start(0);
+      } catch (_) {}
+    }
+
+    function connectPanned(node, pan) {
+      if (ctx && typeof ctx.createStereoPanner === 'function') {
+        try {
+          const p = ctx.createStereoPanner();
+          p.pan.value = Math.max(-1, Math.min(1, pan || 0));
+          node.connect(p);
+          p.connect(master);
+          return;
+        } catch (_) {}
+      }
+      node.connect(master);
+    }
+
+    function unlock() {
+      activateIOSPlaybackSession();
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -14;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 5;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.14;
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : 0.95;
+        master.connect(compressor);
+        compressor.connect(ctx.destination);
+        noiseBuf = createNoiseBuffer(ctx);
+      }
+      ensureRunning();
+      kickSilentBuffer();
+
+      if (!started && ctx) {
+        started = true;
+        // Audible on iPhone speakers: mid-harmonic HVAC compressor drone
+        droneGain = ctx.createGain();
+        droneGain.gain.value = 0.0;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 560;
+        droneOsc1 = ctx.createOscillator();
+        droneOsc1.type = 'sawtooth';
+        droneOsc1.frequency.value = 92;
+        droneOsc2 = ctx.createOscillator();
+        droneOsc2.type = 'triangle';
+        droneOsc2.frequency.value = 138.6;
+        droneOsc3 = ctx.createOscillator();
+        droneOsc3.type = 'sine';
+        droneOsc3.frequency.value = 184;
+        const o3g = ctx.createGain();
+        o3g.gain.value = 0.35;
+        droneOsc1.connect(lp);
+        droneOsc2.connect(lp);
+        droneOsc3.connect(o3g);
+        o3g.connect(lp);
+        lp.connect(droneGain);
+        droneGain.connect(master);
+        droneOsc1.start(0);
+        droneOsc2.start(0);
+        droneOsc3.start(0);
+
+        // Continuous filtered air-handler rush (very clear on phone speakers!)
+        airGain = ctx.createGain();
+        airGain.gain.value = 0.0;
+        airFilter = ctx.createBiquadFilter();
+        airFilter.type = 'bandpass';
+        airFilter.frequency.value = 420;
+        airFilter.Q.value = 0.9;
+        airSrc = ctx.createBufferSource();
+        airSrc.buffer = noiseBuf;
+        airSrc.loop = true;
+        airSrc.connect(airFilter);
+        airFilter.connect(airGain);
+        airGain.connect(master);
+        airSrc.start(0);
+
+        // Fluorescent light ballast buzz (audible harmonic band)
+        buzzGain = ctx.createGain();
+        buzzGain.gain.value = 0.0;
+        buzzOsc = ctx.createOscillator();
+        buzzOsc.type = 'sawtooth';
+        buzzOsc.frequency.value = 180;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 420;
+        bp.Q.value = 3.0;
+        buzzOsc.connect(bp);
+        bp.connect(buzzGain);
+        buzzGain.connect(master);
+        buzzOsc.start(0);
+      }
+    }
+
+    function setMuted(m) {
+      muted = m;
+      if (master && ctx) {
+        const now = ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(master.gain.value, now);
+        master.gain.linearRampToValueAtTime(muted ? 0 : 0.95, now + 0.04);
+      }
+      if (silentEl) {
+        try {
+          if (muted) silentEl.pause();
+          else silentEl.play().catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function isMuted() { return muted; }
+
+    function setAmbience(droneVol, buzzVol, pitchMul = 1, force = false) {
+      if (!ctx || !droneGain || !buzzGain || !airGain) return;
+      const now = ctx.currentTime;
+      if (
+        !force &&
+        now - lastAmbTime < 0.16 &&
+        Math.abs(droneVol - lastDrone) < 0.01 &&
+        Math.abs(buzzVol - lastBuzz) < 0.01 &&
+        Math.abs(pitchMul - lastPitch) < 0.02
+      ) {
+        return;
+      }
+      lastAmbTime = now;
+      lastDrone = droneVol;
+      lastBuzz = buzzVol;
+      lastPitch = pitchMul;
+      droneGain.gain.setTargetAtTime(droneVol * 0.24, now, 0.15);
+      airGain.gain.setTargetAtTime(droneVol * 0.48, now, 0.18);
+      buzzGain.gain.setTargetAtTime(buzzVol * 1.4, now, 0.06);
+      droneOsc1.frequency.setTargetAtTime(92 * pitchMul, now, 0.25);
+      droneOsc2.frequency.setTargetAtTime(138.6 * pitchMul, now, 0.25);
+      droneOsc3.frequency.setTargetAtTime(184 * pitchMul, now, 0.25);
+      airFilter.frequency.setTargetAtTime(360 + pitchMul * 110, now, 0.25);
+    }
+
+    function playNoiseBurst(dur, freq, q, gainVal, pan = 0, type = 'bandpass', sweepTo = null) {
+      if (!ensureRunning() || muted || !noiseBuf) return;
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = type;
+      flt.frequency.setValueAtTime(Math.max(80, freq), now);
+      if (sweepTo) flt.frequency.exponentialRampToValueAtTime(Math.max(60, sweepTo), now + dur);
+      flt.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(Math.min(1.0, gainVal * 1.35), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt);
+      flt.connect(g);
+      connectPanned(g, pan);
+      const maxOffset = Math.max(0.05, 1.9 - dur);
+      src.start(now, Math.random() * maxOffset, dur);
+    }
+
+    function startupChime() {
+      if (!ensureRunning() || muted) return;
+      // Audible air-handler spin-up + analog relay clunk when clocking in
+      playNoiseBurst(0.55, 240, 0.8, 0.42, 0, 'bandpass', 780);
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(120, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.35);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 600;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+
+    function doorSlam(closing, pan = 0) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(closing ? 210 : 160, now);
+      osc.frequency.exponentialRampToValueAtTime(62, now + 0.22);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.75, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.connect(g);
+      connectPanned(g, pan);
+      osc.start(now);
+      osc.stop(now + 0.27);
+      playNoiseBurst(0.26, closing ? 1800 : 1200, 1.2, 0.42, pan, 'bandpass', 420);
+    }
+
+    function lightClick(on) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(on ? 1180 : 760, now);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.045);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    function camToggle(open) {
+      if (!ensureRunning() || muted) return;
+      playNoiseBurst(0.14, open ? 2400 : 1400, 0.8, 0.34, 0, 'bandpass', 600);
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(open ? 380 : 620, now);
+      osc.frequency.exponentialRampToValueAtTime(open ? 880 : 280, now + 0.12);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.26, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    function camSwitch() {
+      playNoiseBurst(0.11, 2800, 0.7, 0.36, 0, 'bandpass', 900);
+    }
+
+    function ductClang(pan = 0, heavy = false) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const freqs = heavy ? [190, 392, 620] : [280, 540, 890];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 0 ? 'triangle' : 'square';
+        osc.frequency.setValueAtTime(f * (0.94 + Math.random() * 0.12), now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + (heavy ? 0.38 : 0.22));
+        const g = ctx.createGain();
+        g.gain.setValueAtTime((heavy ? 0.38 : 0.22) / (idx + 1), now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.44 : 0.25));
+        osc.connect(g);
+        connectPanned(g, pan);
+        osc.start(now);
+        osc.stop(now + (heavy ? 0.46 : 0.28));
+      });
+      if (heavy) playNoiseBurst(0.32, 960, 1.0, 0.46, pan, 'bandpass', 260);
+    }
+
+    function coilScrape() {
+      if (!ensureRunning() || muted) return;
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => {
+          playNoiseBurst(0.1, 2200 + i * 320, 2.8, 0.38, (i % 2 ? 0.35 : -0.35), 'bandpass', 980);
+          ductClang(0, false);
+        }, i * 115);
+      }
+    }
+
+    function ventPurge() {
+      playNoiseBurst(0.7, 2200, 0.6, 0.56, 0, 'highpass', 620);
+    }
+
+    function tempBeep() {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1080, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    }
+
+    function powerDown() {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(72, now + 2.0);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1100, now);
+      lp.frequency.exponentialRampToValueAtTime(180, now + 2.0);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.45, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 2.1);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 2.2);
+      playNoiseBurst(1.1, 700, 0.9, 0.36, 0, 'lowpass', 180);
+    }
+
+    function musicBoxNote(freq) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2.01, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+      osc.connect(g);
+      osc2.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + 0.75);
+      osc2.stop(now + 0.75);
+    }
+
+    function hourChime() {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.48);
+    }
+
+    function winChime() {
+      if (!ensureRunning() || muted) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => {
+        setTimeout(() => musicBoxNote(n), i * 190);
+      });
+    }
+
+    function jumpscare(who) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const base = who === 'furnace' ? 240 : who === 'coil' ? 420 : who === 'freon' ? 720 : 320;
+      for (let i = 0; i < 4; i++) {
+        const osc = ctx.createOscillator();
+        osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(base * (1 + i * 0.47), now);
+        osc.frequency.linearRampToValueAtTime(base * (1.7 + i * 0.31) + (Math.random() * 140), now + 0.25);
+        osc.frequency.linearRampToValueAtTime(base * 0.85, now + 1.15);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.32, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(now);
+        osc.stop(now + 1.3);
+      }
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(180, now);
+      sub.frequency.exponentialRampToValueAtTime(55, now + 0.7);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.75, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+      sub.connect(sg);
+      sg.connect(master);
+      sub.start(now);
+      sub.stop(now + 0.85);
+      playNoiseBurst(1.1, 1800, 0.9, 0.65, 0, 'bandpass', 3400);
+    }
+
+    function testBeep() {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.06);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.3, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    }
+
+    // Unlock globally on ANY first gesture (iOS Safari / WKWebView friendly)
+    ['touchstart', 'touchend', 'pointerdown', 'click'].forEach(ev => {
+      document.addEventListener(ev, () => {
+        if (!ctx || ctx.state === 'suspended' || ctx.state === 'interrupted') {
+          unlock();
+        }
+      }, { passive: true, capture: true });
+    });
+
+    // Recover from iOS background / Control Center audio interruption
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && ctx) {
+        activateIOSPlaybackSession();
+        ensureRunning();
+      }
+    });
+
+    return {
+      unlock, setMuted, isMuted, setAmbience, startupChime,
+      doorSlam, lightClick, camToggle, camSwitch,
+      ductClang, coilScrape, ventPurge, tempBeep,
+      powerDown, musicBoxNote, hourChime, winChime, jumpscare, testBeep
+    };
+  })();
+
+  function vibrate(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
+  /* =========================================================================
+   *  DOM REFERENCES
+   * ========================================================================= */
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const hudEl = document.getElementById('hud');
+  const leftCtrlEl = document.getElementById('left-controls');
+  const rightCtrlEl = document.getElementById('right-controls');
+  const camOverlayEl = document.getElementById('cam-overlay');
+  const menuOverlayEl = document.getElementById('menu-overlay');
+  const pauseOverlayEl = document.getElementById('pause-overlay');
+  const goOverlayEl = document.getElementById('gameover-overlay');
+  const winOverlayEl = document.getElementById('win-overlay');
+  const dispatchNoteEl = document.getElementById('dispatch-note');
+  const defrostBtn = document.getElementById('defrost-btn');
+
+  const clockTimeEl = document.getElementById('clock-time');
+  const clockNightEl = document.getElementById('clock-night');
+  const powerValEl = document.getElementById('power-val');
+  const tempReadoutEl = document.getElementById('temp-readout');
+  const usageBars = Array.from(document.querySelectorAll('.usage-bar'));
+
+  const ventSealBtn = document.getElementById('vent-seal-btn');
+  const ventSealLabel = document.getElementById('vent-seal-label');
+  const leftDoorBtn = document.getElementById('left-door-btn');
+  const leftLightBtn = document.getElementById('left-light-btn');
+  const rightDoorBtn = document.getElementById('right-door-btn');
+  const rightLightBtn = document.getElementById('right-light-btn');
+  const camToggleBtn = document.getElementById('cam-toggle-btn');
+  const camToggleArrow = document.getElementById('cam-toggle-arrow');
+  const camToggleText = document.getElementById('cam-toggle-text');
+  const camPurgeBtn = document.getElementById('cam-purge-btn');
+  const camStatusTag = document.getElementById('cam-status-tag');
+  const camBtns = Array.from(document.querySelectorAll('.cam-btn[data-cam]'));
+  const panPillsEl = document.getElementById('pan-pills');
+  const panLeftBtn = document.getElementById('pan-left-btn');
+  const panCenterBtn = document.getElementById('pan-center-btn');
+  const panRightBtn = document.getElementById('pan-right-btn');
+  const muteBtn = document.getElementById('mute-btn');
+  const menuMuteBtn = document.getElementById('menu-mute-btn');
+  const pauseBtn = document.getElementById('pause-btn');
+
+  const nightStripEl = document.getElementById('night-strip');
+  const startBtn = document.getElementById('start-btn');
+  const howtoBtn = document.getElementById('howto-btn');
+  const howtoPanel = document.getElementById('howto-panel');
+  const resumeBtn = document.getElementById('resume-btn');
+  const pauseMenuBtn = document.getElementById('pause-menu-btn');
+  const retryBtn = document.getElementById('retry-btn');
+  const goMenuBtn = document.getElementById('go-menu-btn');
+  const nextNightBtn = document.getElementById('next-night-btn');
+  const winMenuBtn = document.getElementById('win-menu-btn');
+  const winTitleEl = document.getElementById('win-title');
+  const winMetaEl = document.getElementById('win-meta');
+  const goMetaEl = document.getElementById('gameover-meta');
+
+  /* =========================================================================
+   *  GAME STATE
+   * ========================================================================= */
+  let viewW = 1, viewH = 1, dpr = 1;
+  let lastTime = performance.now();
+  let globalTime = 0;
+
+  let mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'blackout' | 'jumpscare' | 'win' | 'gameover'
+  let selectedNight = 1;
+  let currentNight = 1;
+
+  // Game clock & systems
+  let shiftElapsed = 0;
+  let lastHour = 0;
+  let power = 100;
+  let tempF = 68;
+  let tempBeepTimer = 0;
+  let camOpen = false;
+  let activeCam = 0;
+  let staticTimer = 0;
+  let camSwitchFlash = 0;
+
+  // Doors & lights
+  let leftDoorClosed = false;
+  let rightDoorClosed = false;
+  let ceilDoorClosed = false;
+  let leftDoorPos = 0;   // 0=open, 1=closed animated
+  let rightDoorPos = 0;
+  let ceilDoorPos = 0;
+  let leftLight = false;
+  let rightLight = false;
+
+  // Office camera pan (0 = far left, 0.5 = center, 1 = far right)
+  let camPan = 0.5;
+  let targetPan = 0.5;
+  let shakeAmp = 0;
+  let overheatFlash = 0;
+  let dispatchTimer = 0;
+
+  // Animatronic AI states
+  // Chiller-01 (left): 0=CAM01, 1=CAM03(far), 2=CAM03(near), 3=LEFT DOOR
+  // Furnace-9 (right): 0=CAM02, 1=CAM04(far), 2=CAM04(near), 3=RIGHT DOOR
+  // Coil (overhead):   0=CAM05 intact, 1=peeking, 2=torn, 3=emerged, 4=RUNNING CAM06!
+  // Freon (locker):    freonCharge 0..100, invading flag
+  let ai = null;
+
+  // Blackout / Jumpscare / Victory animation states
+  let blackoutTimer = 0;
+  let blackoutAttackAt = 5.5;
+  let blackoutMusicIdx = 0;
+  let blackoutNoteTimer = 0;
+  let jumpscareWho = 'chiller';
+  let jumpscareTimer = 0;
+  let deathCause = '';
+  let winAnimTimer = 0;
+
+  // Ambient particles (dust, frost, sparks)
+  const dust = Array.from({ length: 48 }, () => ({
+    x: Math.random() * 1600,
+    y: Math.random() * 900,
+    r: 0.8 + Math.random() * 1.9,
+    vx: (Math.random() - 0.5) * 14,
+    vy: 5 + Math.random() * 14,
+    a: 0.12 + Math.random() * 0.34
+  }));
+
+  const bursts = []; // transient sparks/steam/dust puffs on canvas
+
+  function spawnBurst(x, y, count, color, speed = 130, life = 0.55) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (0.3 + Math.random() * 0.85) * speed;
+      bursts.push({
+        x, y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 25,
+        r: 2 + Math.random() * 4.5,
+        color,
+        life,
+        maxLife: life
+      });
+    }
+  }
+
+  function resetAI() {
+    ai = {
+      chillerPos: 0,
+      chillerMoveTimer: 4.5 + Math.random() * 2.5,
+      chillerDoorTimer: 0,
+
+      furnacePos: 0,
+      furnaceMoveTimer: 5.5 + Math.random() * 2.5,
+      furnaceDoorTimer: 0,
+
+      coilStage: 0,
+      coilMoveTimer: 5.0 + Math.random() * 3.0,
+      coilRunTimer: 0,
+      coilWarningActive: false,
+
+      freonCharge: 0,      // 0..100
+      freonInvading: false,
+      freonInvadeTimer: 0,
+      freonSeenRecently: 0,
+
+      motionFlash: [0, 0, 0, 0, 0, 0, 0]
+    };
+  }
+
+  /* =========================================================================
+   *  RESIZE & CANVAS SETUP
+   * ========================================================================= */
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    canvas.width = Math.max(1, Math.floor(viewW * dpr));
+    canvas.height = Math.max(1, Math.floor(viewH * dpr));
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  resize();
+
+  /* =========================================================================
+   *  MENU & UI HELPERS
+   * ========================================================================= */
+  function buildNightStrip() {
+    nightStripEl.innerHTML = '';
+    for (let n = 1; n <= 5; n++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'night-chip' + (selectedNight === n ? ' selected' : '');
+      const star = saveData.stars && saveData.stars[n] ? '<span class="star">★</span>' : '';
+      btn.innerHTML = `N${n}${star}`;
+      btn.addEventListener('click', () => {
+        Sound.unlock();
+        Sound.lightClick(true);
+        selectedNight = n;
+        buildNightStrip();
+      });
+      nightStripEl.appendChild(btn);
+    }
+  }
+  buildNightStrip();
+
+  const SVG_AUDIO_ON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  const SVG_AUDIO_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
+  function updateMuteUI() {
+    const m = Sound.isMuted();
+    muteBtn.innerHTML = m ? SVG_AUDIO_OFF : SVG_AUDIO_ON;
+    menuMuteBtn.textContent = m ? 'Audio: Off' : 'Audio: On';
+  }
+
+  function showOnlyOverlay(el) {
+    [menuOverlayEl, pauseOverlayEl, goOverlayEl, winOverlayEl].forEach(o => o.classList.add('hidden'));
+    if (el) el.classList.remove('hidden');
+  }
+
+  function startNight(nightNum) {
+    Sound.unlock();
+    currentNight = Math.max(1, Math.min(5, nightNum));
+    selectedNight = currentNight;
+    shiftElapsed = 0;
+    lastHour = 0;
+    power = 100;
+    tempF = 68;
+    tempBeepTimer = 0;
+    camOpen = false;
+    activeCam = 0;
+    staticTimer = 0;
+    camSwitchFlash = 0;
+
+    leftDoorClosed = false;
+    rightDoorClosed = false;
+    ceilDoorClosed = false;
+    leftDoorPos = 0;
+    rightDoorPos = 0;
+    ceilDoorPos = 0;
+    leftLight = false;
+    rightLight = false;
+    camPan = 0.5;
+    targetPan = 0.5;
+    shakeAmp = 0;
+    overheatFlash = 0;
+    dispatchTimer = currentNight === 1 ? 8.5 : 0;
+
+    resetAI();
+    mode = 'playing';
+
+    showOnlyOverlay(null);
+    hudEl.classList.remove('hidden');
+    leftCtrlEl.classList.remove('hidden');
+    rightCtrlEl.classList.remove('hidden');
+    panPillsEl.classList.remove('hidden');
+    camOverlayEl.classList.add('hidden');
+    defrostBtn.classList.add('hidden');
+    dispatchNoteEl.classList.toggle('hidden', dispatchTimer <= 0);
+    syncHUD();
+    Sound.startupChime();
+    Sound.setAmbience(0.45, 0.0, 1.0, true);
+  }
+
+  function returnToMenu() {
+    mode = 'menu';
+    camOpen = false;
+    leftLight = false;
+    rightLight = false;
+    hudEl.classList.add('hidden');
+    leftCtrlEl.classList.add('hidden');
+    rightCtrlEl.classList.add('hidden');
+    camOverlayEl.classList.add('hidden');
+    dispatchNoteEl.classList.add('hidden');
+    defrostBtn.classList.add('hidden');
+    showOnlyOverlay(menuOverlayEl);
+    Sound.setAmbience(0.28, 0.0, 0.9, true);
+    buildNightStrip();
+  }
+
+  function triggerBlackout() {
+    if (mode !== 'playing') return;
+    mode = 'blackout';
+    power = 0;
+    camOpen = false;
+    leftLight = false;
+    rightLight = false;
+    if (leftDoorClosed) { leftDoorClosed = false; Sound.doorSlam(false, -0.7); }
+    if (rightDoorClosed) { rightDoorClosed = false; Sound.doorSlam(false, 0.7); }
+    if (ceilDoorClosed) { ceilDoorClosed = false; Sound.doorSlam(false, 0); }
+    blackoutTimer = 0;
+    blackoutAttackAt = 5.2 + Math.random() * 2.8;
+    blackoutMusicIdx = 0;
+    blackoutNoteTimer = 1.65;
+    leftCtrlEl.classList.add('hidden');
+    rightCtrlEl.classList.add('hidden');
+    camOverlayEl.classList.add('hidden');
+    dispatchNoteEl.classList.add('hidden');
+    defrostBtn.classList.add('hidden');
+    Sound.powerDown();
+    Sound.setAmbience(0.0, 0.0, 0.6);
+    vibrate([90, 60, 120]);
+  }
+
+  function triggerJumpscare(who, reason) {
+    if (mode === 'jumpscare' || mode === 'win' || mode === 'gameover') return;
+    mode = 'jumpscare';
+    jumpscareWho = who;
+    jumpscareTimer = 0;
+    deathCause = reason;
+    camOpen = false;
+    leftLight = false;
+    rightLight = false;
+    shakeAmp = 26;
+    hudEl.classList.add('hidden');
+    leftCtrlEl.classList.add('hidden');
+    rightCtrlEl.classList.add('hidden');
+    camOverlayEl.classList.add('hidden');
+    dispatchNoteEl.classList.add('hidden');
+    defrostBtn.classList.add('hidden');
+    Sound.setAmbience(0, 0, 1);
+    Sound.jumpscare(who);
+    vibrate([120, 40, 220, 40, 320]);
+  }
+
+  function triggerWin() {
+    mode = 'win';
+    winAnimTimer = 0;
+    camOpen = false;
+    leftLight = false;
+    rightLight = false;
+    hudEl.classList.add('hidden');
+    leftCtrlEl.classList.add('hidden');
+    rightCtrlEl.classList.add('hidden');
+    camOverlayEl.classList.add('hidden');
+    dispatchNoteEl.classList.add('hidden');
+    defrostBtn.classList.add('hidden');
+    Sound.setAmbience(0.02, 0, 1);
+    Sound.winChime();
+    vibrate([60, 50, 60, 50, 140]);
+
+    saveData.stars = saveData.stars || {};
+    saveData.stars[currentNight] = true;
+    if (currentNight < 5 && saveData.unlocked < currentNight + 1) {
+      saveData.unlocked = currentNight + 1;
+    }
+    persistSave();
+
+    winTitleEl.textContent = '6:00 AM';
+    winMetaEl.textContent = currentNight < 5
+      ? `Night ${currentNight} cleared! Power remaining: ${Math.max(0, Math.round(power))}%. Ready for Night ${currentNight + 1}.`
+      : `ALL 5 NIGHTS CLEARED! Sub-Basement Unit B4 survived with ${Math.max(0, Math.round(power))}% reserve.`;
+    nextNightBtn.textContent = currentNight < 5 ? `Start Night ${currentNight + 1}` : 'Replay Night 5';
+    showOnlyOverlay(winOverlayEl);
+  }
+
+  /* =========================================================================
+   *  CONTROLS & IPHONE TOUCH GESTURES
+   * ========================================================================= */
+  function toggleLeftDoor() {
+    if (mode !== 'playing') return;
+    Sound.unlock();
+    leftDoorClosed = !leftDoorClosed;
+    Sound.doorSlam(leftDoorClosed, -0.75);
+    shakeAmp = Math.max(shakeAmp, leftDoorClosed ? 9 : 4);
+    vibrate(18);
+    spawnBurst(245, leftDoorClosed ? 640 : 280, 14, leftDoorClosed ? '#cbd5e1' : '#94a3b8', 110, 0.45);
+    syncHUD();
+  }
+
+  function toggleRightDoor() {
+    if (mode !== 'playing') return;
+    Sound.unlock();
+    rightDoorClosed = !rightDoorClosed;
+    Sound.doorSlam(rightDoorClosed, 0.75);
+    shakeAmp = Math.max(shakeAmp, rightDoorClosed ? 9 : 4);
+    vibrate(18);
+    spawnBurst(1355, rightDoorClosed ? 640 : 280, 14, rightDoorClosed ? '#fb923c' : '#94a3b8', 110, 0.45);
+    syncHUD();
+  }
+
+  function toggleCeilDoor() {
+    if (mode !== 'playing') return;
+    Sound.unlock();
+    ceilDoorClosed = !ceilDoorClosed;
+    Sound.doorSlam(ceilDoorClosed, 0);
+    shakeAmp = Math.max(shakeAmp, ceilDoorClosed ? 8 : 3);
+    vibrate(16);
+    spawnBurst(800, 128, 12, '#cbd5e1', 100, 0.4);
+    syncHUD();
+  }
+
+  function toggleLeftLight() {
+    if (mode !== 'playing' || camOpen) return;
+    Sound.unlock();
+    leftLight = !leftLight;
+    if (leftLight) rightLight = false;
+    Sound.lightClick(leftLight);
+    if (leftLight && targetPan > 0.38) targetPan = 0.08;
+    vibrate(8);
+    syncHUD();
+  }
+
+  function toggleRightLight() {
+    if (mode !== 'playing' || camOpen) return;
+    Sound.unlock();
+    rightLight = !rightLight;
+    if (rightLight) leftLight = false;
+    Sound.lightClick(rightLight);
+    if (rightLight && targetPan < 0.62) targetPan = 0.92;
+    vibrate(8);
+    syncHUD();
+  }
+
+  function toggleCamera() {
+    if (mode !== 'playing') return;
+    Sound.unlock();
+    camOpen = !camOpen;
+    if (camOpen) {
+      leftLight = false;
+      rightLight = false;
+      staticTimer = 0.24;
+      dispatchTimer = 0;
+    }
+    Sound.camToggle(camOpen);
+    vibrate(12);
+    camOverlayEl.classList.toggle('hidden', !camOpen);
+    leftCtrlEl.classList.toggle('hidden', camOpen);
+    rightCtrlEl.classList.toggle('hidden', camOpen);
+    panPillsEl.classList.toggle('hidden', camOpen);
+    dispatchNoteEl.classList.add('hidden');
+    syncHUD();
+  }
+
+  dispatchNoteEl.addEventListener('click', () => {
+    dispatchTimer = 0;
+    dispatchNoteEl.classList.add('hidden');
+  });
+
+  function selectCam(idx) {
+    if (!camOpen || mode !== 'playing') return;
+    Sound.unlock();
+    activeCam = idx;
+    staticTimer = 0.16;
+    camSwitchFlash = 1.0;
+    Sound.camSwitch();
+    vibrate(6);
+    syncHUD();
+  }
+
+  function purgeFreon() {
+    if (mode !== 'playing' || !ai) return;
+    Sound.unlock();
+    Sound.ventPurge();
+    ai.freonCharge = Math.max(0, ai.freonCharge - 68);
+    ai.freonInvading = false;
+    ai.freonInvadeTimer = 0;
+    tempF = Math.max(64, tempF - 6);
+    shakeAmp = Math.max(shakeAmp, 6);
+    vibrate([25, 25, 45]);
+    spawnBurst(800, 400, 22, '#bae6fd', 180, 0.7);
+    syncHUD();
+  }
+
+  // Wire buttons
+  leftDoorBtn.addEventListener('click', toggleLeftDoor);
+  rightDoorBtn.addEventListener('click', toggleRightDoor);
+  leftLightBtn.addEventListener('click', toggleLeftLight);
+  rightLightBtn.addEventListener('click', toggleRightLight);
+  ventSealBtn.addEventListener('click', toggleCeilDoor);
+  camToggleBtn.addEventListener('click', toggleCamera);
+  camPurgeBtn.addEventListener('click', purgeFreon);
+  defrostBtn.addEventListener('click', purgeFreon);
+
+  camBtns.forEach(btn => {
+    btn.addEventListener('click', () => selectCam(Number(btn.dataset.cam)));
+  });
+
+  panLeftBtn.addEventListener('click', () => { targetPan = 0; });
+  panCenterBtn.addEventListener('click', () => { targetPan = 0.5; });
+  panRightBtn.addEventListener('click', () => { targetPan = 1; });
+
+  muteBtn.addEventListener('click', () => {
+    Sound.unlock();
+    const nextMuted = !Sound.isMuted();
+    Sound.setMuted(nextMuted);
+    if (!nextMuted) Sound.testBeep();
+    updateMuteUI();
+  });
+  menuMuteBtn.addEventListener('click', () => {
+    Sound.unlock();
+    const nextMuted = !Sound.isMuted();
+    Sound.setMuted(nextMuted);
+    if (!nextMuted) {
+      Sound.setAmbience(0.28, 0.0, 0.9, true);
+      Sound.testBeep();
+    }
+    updateMuteUI();
+  });
+  howtoBtn.addEventListener('click', () => {
+    Sound.unlock();
+    Sound.lightClick(true);
+    howtoPanel.classList.toggle('hidden');
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    if (mode !== 'playing') return;
+    mode = 'paused';
+    Sound.setAmbience(0, 0, 1);
+    showOnlyOverlay(pauseOverlayEl);
+  });
+  resumeBtn.addEventListener('click', () => {
+    if (mode !== 'paused') return;
+    Sound.unlock();
+    mode = 'playing';
+    showOnlyOverlay(null);
+  });
+  pauseMenuBtn.addEventListener('click', returnToMenu);
+  startBtn.addEventListener('click', () => startNight(selectedNight));
+  retryBtn.addEventListener('click', () => startNight(currentNight));
+  goMenuBtn.addEventListener('click', returnToMenu);
+  nextNightBtn.addEventListener('click', () => startNight(currentNight < 5 ? currentNight + 1 : 5));
+  winMenuBtn.addEventListener('click', returnToMenu);
+
+  // Touch swipe & mouse drag panning on the booth canvas
+  let dragActive = false;
+  let dragStartX = 0;
+  let dragStartPan = 0.5;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    Sound.unlock();
+    if (mode !== 'playing' || camOpen) return;
+    dragActive = true;
+    dragStartX = e.clientX;
+    dragStartPan = targetPan;
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (mode !== 'playing' || camOpen) return;
+    if (dragActive) {
+      const dx = e.clientX - dragStartX;
+      // Natural swipe-to-look (drag left -> look right)
+      const sensitivity = viewW < 640 ? 0.0031 : 0.0018;
+      targetPan = Math.max(0, Math.min(1, dragStartPan - dx * sensitivity));
+    } else if (e.pointerType === 'mouse') {
+      // Subtle desktop edge panning like classic FNaF
+      const norm = e.clientX / Math.max(1, viewW);
+      if (norm < 0.25) targetPan = Math.max(0, targetPan - 0.025);
+      else if (norm > 0.75) targetPan = Math.min(1, targetPan + 0.025);
+    }
+  });
+
+  const endDrag = () => { dragActive = false; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  // Optional keyboard support (great for desktop testing too!)
+  window.addEventListener('keydown', (e) => {
+    if (mode !== 'playing') return;
+    if (e.code === 'Space') { e.preventDefault(); toggleCamera(); }
+    else if (e.code === 'KeyA') toggleLeftDoor();
+    else if (e.code === 'KeyQ') toggleLeftLight();
+    else if (e.code === 'KeyD') toggleRightDoor();
+    else if (e.code === 'KeyE') toggleRightLight();
+    else if (e.code === 'KeyW') toggleCeilDoor();
+    else if (e.code === 'ArrowLeft') targetPan = Math.max(0, targetPan - 0.35);
+    else if (e.code === 'ArrowRight') targetPan = Math.min(1, targetPan + 0.35);
+  });
+
+  /* =========================================================================
+   *  HUD SYNC
+   * ========================================================================= */
+  function computeLoadBars() {
+    let bars = 1;
+    if (leftDoorClosed) bars++;
+    if (rightDoorClosed) bars++;
+    if (ceilDoorClosed) bars++;
+    if (leftLight || rightLight) bars++;
+    if (camOpen) bars++;
+    return Math.min(5, bars);
+  }
+
+  function syncHUD() {
+    const hr = Math.min(6, Math.floor(shiftElapsed / HOUR_LEN));
+    clockTimeEl.textContent = (hr === 0 ? '12' : String(hr)) + ' AM';
+    clockNightEl.textContent = `NIGHT ${currentNight} • B4`;
+
+    const pInt = Math.max(0, Math.ceil(power));
+    powerValEl.textContent = pInt + '%';
+    powerValEl.className = 'power-val' + (pInt <= 15 ? ' crit' : pInt <= 35 ? ' low' : '');
+
+    const tInt = Math.round(tempF);
+    tempReadoutEl.textContent = tInt + '°F';
+    tempReadoutEl.className = 'temp-pill' + (tInt >= 90 ? ' hot' : tInt >= 80 ? ' warm' : '');
+
+    const load = computeLoadBars();
+    usageBars.forEach((bar, idx) => {
+      const n = idx + 1;
+      bar.className = 'usage-bar';
+      if (n <= load) {
+        bar.classList.add(n <= 2 ? 'on-g' : n <= 4 ? 'on-y' : 'on-r');
+      }
+    });
+
+    leftDoorBtn.classList.toggle('active', leftDoorClosed);
+    rightDoorBtn.classList.toggle('active', rightDoorClosed);
+    leftLightBtn.classList.toggle('active', leftLight);
+    rightLightBtn.classList.toggle('active', rightLight);
+
+    ventSealBtn.classList.toggle('closed', ceilDoorClosed);
+    ventSealLabel.textContent = ceilDoorClosed ? 'VENT SEALED' : 'VENT OPEN';
+    ventSealBtn.classList.toggle('alert', Boolean(ai && ai.coilStage === 4 && !ceilDoorClosed));
+
+    // Edge subtle hints when monsters rattle at doors/ceiling
+    leftDoorBtn.classList.toggle('danger-hint', Boolean(ai && ai.chillerPos === 3 && leftLight && !leftDoorClosed));
+    rightDoorBtn.classList.toggle('danger-hint', Boolean(ai && ai.furnacePos === 3 && rightLight && !rightDoorClosed));
+
+    panLeftBtn.classList.toggle('active', targetPan < 0.33);
+    panCenterBtn.classList.toggle('active', targetPan >= 0.33 && targetPan <= 0.67);
+    panRightBtn.classList.toggle('active', targetPan > 0.67);
+    panLeftBtn.classList.toggle('warn', Boolean(ai && ai.chillerPos === 3 && !leftDoorClosed));
+    panRightBtn.classList.toggle('warn', Boolean(ai && ai.furnacePos === 3 && !rightDoorClosed));
+
+    camToggleBtn.classList.toggle('open', camOpen);
+    camToggleArrow.textContent = camOpen ? '▼' : '▲';
+    camToggleText.textContent = camOpen ? 'CLOSE CAMERAS' : 'BMS CAMERAS';
+    const anyUrgent = ai && (ai.coilStage === 4 || ai.freonCharge >= 72);
+    camToggleBtn.classList.toggle('alert', Boolean(anyUrgent && !camOpen));
+
+    camBtns.forEach(btn => {
+      const idx = Number(btn.dataset.cam);
+      btn.classList.toggle('active', idx === activeCam);
+      let isDanger = false;
+      let isMotion = false;
+      if (ai) {
+        isMotion = ai.motionFlash[idx] > 0;
+        if (idx === 4 && ai.coilStage >= 3) isDanger = true;
+        if (idx === 5 && ai.coilStage === 4) isDanger = true;
+        if (idx === 6 && ai.freonCharge >= 68) isDanger = true;
+        if (idx === 2 && ai.chillerPos === 2) isDanger = true;
+        if (idx === 3 && ai.furnacePos === 2) isDanger = true;
+      }
+      btn.classList.toggle('danger', isDanger);
+      btn.classList.toggle('motion', !isDanger && isMotion);
+    });
+
+    const showPurge = camOpen && activeCam === 6;
+    camPurgeBtn.classList.toggle('hidden', !showPurge);
+    if (showPurge && ai) {
+      camPurgeBtn.classList.toggle('urgent', ai.freonCharge >= 65);
+      camPurgeBtn.textContent = `VENT FREON (${Math.round(ai.freonCharge)}%)`;
+    }
+
+    if (camOpen && ai) {
+      let msg = 'NOMINAL';
+      if (activeCam === 0) msg = ai.chillerPos === 0 ? 'CHILLER-01 ONLINE' : 'UNIT MISSING!';
+      else if (activeCam === 1) msg = ai.furnacePos === 0 ? 'FURNACE-9 IDLE' : 'IGNITER MISSING!';
+      else if (activeCam === 2) msg = ai.chillerPos >= 1 && ai.chillerPos <= 2 ? '⚠ CHILLER IN DUCT' : 'DUCT CLEAR';
+      else if (activeCam === 3) msg = ai.furnacePos >= 1 && ai.furnacePos <= 2 ? '⚠ FURNACE IN STACK' : 'STACK CLEAR';
+      else if (activeCam === 4) msg = ai.coilStage === 4 ? '⚠ LOOK UP! SEAL VENT!' : `FILTER INTEGRITY ${Math.max(0, 100 - ai.coilStage * 28)}%`;
+      else if (activeCam === 5) msg = ai.coilStage === 4 ? '⚠ COIL INBOUND!' : 'TRUNK CLEAR';
+      else if (activeCam === 6) msg = ai.freonCharge > 65 ? '⚠ PRESSURE CRITICAL' : `R-22 PRESSURE ${Math.round(ai.freonCharge)}%`;
+      camStatusTag.textContent = msg;
+    }
+
+    defrostBtn.classList.toggle('hidden', !(ai && ai.freonInvading && mode === 'playing'));
+  }
+
+  /* =========================================================================
+   *  SIMULATION UPDATE (AI, POWER, TEMP, TIMERS)
+   * ========================================================================= */
+  function updateSimulation(dt) {
+    globalTime += dt;
+    shakeAmp = Math.max(0, shakeAmp - dt * 32);
+    staticTimer = Math.max(0, staticTimer - dt);
+    camSwitchFlash = Math.max(0, camSwitchFlash - dt * 3.5);
+    overheatFlash = Math.max(0, overheatFlash - dt * 1.8);
+
+    // Ambient dust & burst particles update regardless of mode
+    for (const d of dust) {
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.y > 920) { d.y = -20; d.x = Math.random() * 1600; }
+      if (d.x < -20) d.x = 1620;
+      if (d.x > 1620) d.x = -20;
+    }
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const p = bursts[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt;
+      if (p.life <= 0) bursts.splice(i, 1);
+    }
+
+    // Smooth animated damper doors
+    const doorSpd = 11.5;
+    leftDoorPos += ((leftDoorClosed ? 1 : 0) - leftDoorPos) * Math.min(1, dt * doorSpd);
+    rightDoorPos += ((rightDoorClosed ? 1 : 0) - rightDoorPos) * Math.min(1, dt * doorSpd);
+    ceilDoorPos += ((ceilDoorClosed ? 1 : 0) - ceilDoorPos) * Math.min(1, dt * doorSpd);
+    camPan += (targetPan - camPan) * Math.min(1, dt * 8.5);
+
+    if (mode === 'blackout') {
+      blackoutTimer += dt;
+      shiftElapsed += dt;
+      if (shiftElapsed >= NIGHT_DURATION) {
+        triggerWin();
+        return;
+      }
+      // Classic eerie music-box thermostat lullaby
+      const melody = [523.25, 493.88, 440, 392, 440, 392, 349.23, 329.63, 293.66];
+      blackoutNoteTimer -= dt;
+      if (blackoutNoteTimer <= 0 && blackoutTimer < blackoutAttackAt - 0.8) {
+        Sound.musicBoxNote(melody[blackoutMusicIdx % melody.length]);
+        blackoutMusicIdx++;
+        blackoutNoteTimer = 0.62 + (blackoutMusicIdx % 3 === 0 ? 0.25 : 0);
+      }
+      if (blackoutTimer >= blackoutAttackAt) {
+        triggerJumpscare('chiller', 'Backup battery depleted. CHILLER-01 breached Left Intake.');
+      }
+      return;
+    }
+
+    if (mode === 'jumpscare') {
+      jumpscareTimer += dt;
+      shakeAmp = 18 + Math.sin(globalTime * 75) * 9;
+      if (jumpscareTimer >= 1.38) {
+        mode = 'gameover';
+        goMetaEl.textContent = deathCause + ` (Survived to ${clockTimeEl.textContent} on Night ${currentNight}.)`;
+        showOnlyOverlay(goOverlayEl);
+      }
+      return;
+    }
+
+    if (mode !== 'playing') return;
+
+    const cfg = NIGHT_CONFIG[currentNight];
+
+    // Dispatch note timeout
+    if (dispatchTimer > 0) {
+      dispatchTimer -= dt;
+      if (dispatchTimer <= 0) dispatchNoteEl.classList.add('hidden');
+    }
+
+    // Shift clock
+    shiftElapsed += dt;
+    const hr = Math.min(6, Math.floor(shiftElapsed / HOUR_LEN));
+    if (hr > lastHour && hr < 6) {
+      lastHour = hr;
+      Sound.hourChime();
+    }
+    if (shiftElapsed >= NIGHT_DURATION) {
+      triggerWin();
+      return;
+    }
+
+    // Power drain
+    let drain = cfg.baseDrain;
+    if (leftDoorClosed) drain += 0.50;
+    if (rightDoorClosed) drain += 0.50;
+    if (ceilDoorClosed) drain += 0.45;
+    if (leftLight || rightLight) drain += 0.34;
+    if (camOpen) drain += 0.44;
+    power = Math.max(0, power - drain * dt);
+
+    // Ambience pitch tracks remaining power (throttled inside Sound.setAmbience)
+    const buzzVol = (leftLight || rightLight) ? 0.085 : 0.0;
+    Sound.setAmbience(camOpen ? 0.56 : 0.44, buzzVol, 0.85 + (power / 100) * 0.22);
+
+    if (power <= 0) {
+      triggerBlackout();
+      return;
+    }
+
+    // Booth Temperature (HVAC airflow twist!)
+    let tempDelta = -1.35; // cool return air when open
+    if (leftDoorClosed) tempDelta += 1.95;
+    if (rightDoorClosed) tempDelta += 1.95;
+    if (ceilDoorClosed) tempDelta += 1.35;
+    tempF = Math.max(62, Math.min(104, tempF + tempDelta * dt));
+
+    if (tempF >= 89) {
+      tempBeepTimer -= dt;
+      if (tempBeepTimer <= 0) {
+        Sound.tempBeep();
+        tempBeepTimer = tempF >= 96 ? 0.45 : 0.95;
+      }
+    }
+    if (tempF >= 100) {
+      // Thermal trip: heat surge forces lights off briefly and agitates Furnace-9 & Freon
+      overheatFlash = 0.7;
+      if (leftLight || rightLight) {
+        leftLight = false;
+        rightLight = false;
+        Sound.lightClick(false);
+      }
+    }
+
+    // Decay motion indicators
+    for (let i = 0; i < 7; i++) {
+      ai.motionFlash[i] = Math.max(0, ai.motionFlash[i] - dt);
+    }
+
+    const heatAggro = tempF >= 90 ? 1.45 : 1.0;
+
+    // ---- 1. CHILLER-01 (Left Intake) ----
+    if (ai.chillerPos < 3) {
+      ai.chillerMoveTimer -= dt;
+      if (ai.chillerMoveTimer <= 0) {
+        const interval = Math.max(2.6, 8.2 - cfg.chiller * 0.26);
+        ai.chillerMoveTimer = interval * (0.72 + Math.random() * 0.56);
+        if (Math.random() * 20 < cfg.chiller + 2) {
+          ai.chillerPos++;
+          staticTimer = Math.max(staticTimer, 0.14);
+          if (ai.chillerPos === 1 || ai.chillerPos === 2) {
+            ai.motionFlash[2] = 2.6;
+            Sound.ductClang(-0.7, false);
+          } else if (ai.chillerPos === 3) {
+            ai.chillerDoorTimer = cfg.doorGrace;
+            Sound.ductClang(-0.88, true);
+            shakeAmp = Math.max(shakeAmp, 5);
+          }
+        }
+      }
+    } else {
+      ai.chillerDoorTimer -= dt;
+      if (ai.chillerDoorTimer <= 0) {
+        if (leftDoorClosed) {
+          // Blocked! Bang on steel & retreat
+          Sound.ductClang(-0.85, true);
+          shakeAmp = Math.max(shakeAmp, 12);
+          vibrate([35, 30, 50]);
+          spawnBurst(245, 440, 14, '#7dd3fc', 140, 0.45);
+          ai.chillerPos = Math.random() < 0.5 ? 0 : 1;
+          ai.chillerMoveTimer = 6.2 + Math.random() * 3.5;
+          ai.motionFlash[ai.chillerPos === 0 ? 0 : 2] = 2.0;
+        } else {
+          triggerJumpscare('chiller', 'CHILLER-01 entered through the unsealed Left Intake Duct.');
+          return;
+        }
+      }
+    }
+
+    // ---- 2. FURNACE-9 (Right Exhaust) ----
+    if (ai.furnacePos < 3) {
+      ai.furnaceMoveTimer -= dt * heatAggro;
+      if (ai.furnaceMoveTimer <= 0) {
+        const interval = Math.max(2.6, 8.6 - cfg.furnace * 0.27);
+        ai.furnaceMoveTimer = interval * (0.7 + Math.random() * 0.55);
+        if (Math.random() * 20 < cfg.furnace + 2) {
+          ai.furnacePos++;
+          staticTimer = Math.max(staticTimer, 0.14);
+          if (ai.furnacePos === 1 || ai.furnacePos === 2) {
+            ai.motionFlash[3] = 2.6;
+            Sound.ductClang(0.7, false);
+          } else if (ai.furnacePos === 3) {
+            ai.furnaceDoorTimer = cfg.doorGrace;
+            Sound.ductClang(0.88, true);
+            shakeAmp = Math.max(shakeAmp, 5);
+          }
+        }
+      }
+    } else {
+      ai.furnaceDoorTimer -= dt;
+      if (ai.furnaceDoorTimer <= 0) {
+        if (rightDoorClosed) {
+          Sound.ductClang(0.85, true);
+          shakeAmp = Math.max(shakeAmp, 12);
+          vibrate([35, 30, 50]);
+          spawnBurst(1355, 440, 14, '#fb923c', 140, 0.45);
+          ai.furnacePos = Math.random() < 0.5 ? 0 : 1;
+          ai.furnaceMoveTimer = 6.2 + Math.random() * 3.5;
+          ai.motionFlash[ai.furnacePos === 0 ? 1 : 3] = 2.0;
+        } else {
+          triggerJumpscare('furnace', 'FURNACE-9 breached the open Right Exhaust Stack.');
+          return;
+        }
+      }
+    }
+
+    // ---- 3. COIL (Filter Bay CAM 05 -> Overhead Trunk CAM 06 -> Ceiling Vent) ----
+    const watchingFilter = camOpen && activeCam === 4;
+    if (ai.coilStage < 4) {
+      // Checking CAM 05 slows Coil down, classic Foxy tension!
+      const watchMult = watchingFilter ? 0.18 : 1.0;
+      ai.coilMoveTimer -= dt * watchMult;
+      if (ai.coilMoveTimer <= 0) {
+        const interval = Math.max(3.6, 10.5 - cfg.coil * 0.34);
+        ai.coilMoveTimer = interval * (0.75 + Math.random() * 0.5);
+        if (Math.random() * 20 < cfg.coil + 2) {
+          ai.coilStage++;
+          ai.motionFlash[4] = 2.8;
+          if (ai.coilStage === 4) {
+            ai.coilRunTimer = cfg.coilGrace;
+            ai.motionFlash[5] = 4.0;
+            Sound.coilScrape();
+            vibrate([30, 30, 30, 30, 60]);
+          } else {
+            Sound.ductClang(0, false);
+          }
+        }
+      }
+    } else {
+      ai.coilRunTimer -= dt;
+      if (ai.coilRunTimer <= 0) {
+        if (ceilDoorClosed) {
+          // Blocked! Costs small surge of power & pushes Coil back to CAM 05
+          Sound.ductClang(0, true);
+          shakeAmp = Math.max(shakeAmp, 15);
+          vibrate([50, 30, 90]);
+          spawnBurst(800, 145, 22, '#f87171', 170, 0.55);
+          power = Math.max(1, power - 3.5);
+          ai.coilStage = 0;
+          ai.coilMoveTimer = 8.5 + Math.random() * 4;
+          ai.motionFlash[4] = 2.0;
+        } else {
+          triggerJumpscare('coil', 'COIL dropped down the unsealed Overhead Main Trunk.');
+          return;
+        }
+      }
+    }
+
+    // ---- 4. FREON (Refrigerant Locker CAM 07 — active Night 2+) ----
+    if (cfg.freon > 0) {
+      const rate = (1.6 + cfg.freon * 0.28) * (tempF >= 88 ? 1.35 : 1.0);
+      ai.freonCharge = Math.min(100, ai.freonCharge + rate * dt);
+      if (ai.freonCharge >= 75) ai.motionFlash[6] = 1.0;
+      if (ai.freonCharge >= 100 && !ai.freonInvading) {
+        ai.freonInvading = true;
+        ai.freonInvadeTimer = 2.6;
+        Sound.ventPurge();
+        shakeAmp = Math.max(shakeAmp, 10);
+        vibrate([60, 40, 60]);
+      }
+      if (ai.freonInvading) {
+        ai.freonInvadeTimer -= dt;
+        if (ai.freonInvadeTimer <= 0) {
+          triggerJumpscare('freon', 'R-22 containment failed. ZERO-KELVIN froze Booth B4.');
+          return;
+        }
+      }
+    }
+
+    syncHUD();
+  }
+
+  /* =========================================================================
+   *  MONSTER PROCEDURAL RIGGED ANIMATION DRAWERS
+   * ========================================================================= */
+  function drawChiller(g, cx, cy, scale, t, pose = 'idle', light = 1) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    const twitch = Math.sin(t * 23) * (Math.sin(t * 3.1) > 0.85 ? 5 : 0.8);
+    const bob = Math.sin(t * 2.7) * 5;
+    g.translate(twitch, bob);
+
+    // Cold vapor aura
+    const aura = g.createRadialGradient(0, -10, 12, 0, -10, 125);
+    aura.addColorStop(0, `rgba(56, 189, 248, ${0.22 * light})`);
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    g.fillStyle = aura;
+    g.beginPath(); g.arc(0, -10, 125, 0, Math.PI * 2); g.fill();
+
+    // Corroded condenser torso
+    g.fillStyle = '#1b2a33';
+    g.strokeStyle = '#3e5d6e';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.roundRect(-62, -10, 124, 155, 10);
+    g.fill(); g.stroke();
+
+    // Exposed copper cooling coil ribcage
+    for (let i = 0; i < 6; i++) {
+      const y = 18 + i * 19;
+      g.strokeStyle = i % 2 === 0 ? '#7c5339' : '#4a7a78';
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(-46, y);
+      g.bezierCurveTo(-18, y + Math.sin(t * 4 + i) * 3, 18, y - Math.sin(t * 4 + i) * 3, 46, y);
+      g.stroke();
+    }
+
+    // Shoulders / duct arms
+    g.fillStyle = '#142027';
+    g.fillRect(-92, 0, 32, 118);
+    g.fillRect(60, 0, 32, 118);
+
+    // Head: heavy bolted air-handler box
+    const headTilt = pose === 'door' ? -0.11 : Math.sin(t * 1.9) * 0.04;
+    g.save();
+    g.translate(0, -28);
+    g.rotate(headTilt);
+    g.fillStyle = '#20323c';
+    g.strokeStyle = '#7dd3fc';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(-52, -74, 104, 88, 9);
+    g.fill(); g.stroke();
+
+    // Twin spinning fan-blade eyes glowing icy cyan
+    [-24, 24].forEach((ex, i) => {
+      g.save();
+      g.translate(ex, -34);
+      const eyGrad = g.createRadialGradient(0, 0, 2, 0, 0, 22);
+      eyGrad.addColorStop(0, '#e0f2fe');
+      eyGrad.addColorStop(0.5, '#38bdf8');
+      eyGrad.addColorStop(1, '#082f49');
+      g.fillStyle = eyGrad;
+      g.beginPath(); g.arc(0, 0, 17, 0, Math.PI * 2); g.fill();
+      g.rotate(t * (pose === 'scare' ? 28 : 9) * (i === 0 ? 1 : -1));
+      g.strokeStyle = '#07131a';
+      g.lineWidth = 4;
+      for (let b = 0; b < 3; b++) {
+        g.rotate((Math.PI * 2) / 3);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(15, 0); g.stroke();
+      }
+      g.restore();
+    });
+
+    // Hinged louver jaw with icicle teeth
+    const jawOpen = pose === 'scare' ? 28 + Math.sin(t * 50) * 10 : pose === 'door' ? 12 + Math.sin(t * 6) * 4 : 5;
+    g.fillStyle = '#050b0f';
+    g.fillRect(-38, -2, 76, 14 + jawOpen);
+    g.fillStyle = '#bae6fd';
+    for (let i = -30; i <= 30; i += 12) {
+      g.beginPath();
+      g.moveTo(i - 5, -2);
+      g.lineTo(i + 5, -2);
+      g.lineTo(i, 9 + jawOpen * 0.45);
+      g.closePath();
+      g.fill();
+      g.beginPath();
+      g.moveTo(i - 4, 12 + jawOpen);
+      g.lineTo(i + 4, 12 + jawOpen);
+      g.lineTo(i, 4 + jawOpen * 0.55);
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+
+    // Frost drips off chin
+    g.fillStyle = `rgba(186, 230, 253, ${0.55 * light})`;
+    g.fillRect(-35, 16, 4, 18 + Math.sin(t * 5) * 4);
+    g.fillRect(28, 12, 3, 24 + Math.cos(t * 4) * 5);
+    g.restore();
+  }
+
+  function drawFurnace(g, cx, cy, scale, t, pose = 'idle', light = 1) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    const pulse = 0.72 + Math.sin(t * 9.5) * 0.28;
+    const twitch = Math.cos(t * 19) * (Math.sin(t * 2.4) > 0.8 ? 4 : 0.8);
+    g.translate(twitch, Math.sin(t * 3.1) * 4);
+
+    // Ember glow
+    const glow = g.createRadialGradient(0, -10, 12, 0, -10, 145);
+    glow.addColorStop(0, `rgba(249, 115, 22, ${0.38 * pulse * light})`);
+    glow.addColorStop(0.55, `rgba(185, 28, 28, ${0.18 * pulse * light})`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow;
+    g.beginPath(); g.arc(0, -10, 145, 0, Math.PI * 2); g.fill();
+
+    // Cast-iron boiler torso
+    g.fillStyle = '#1d1412';
+    g.strokeStyle = '#573324';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(-68, -12, 136, 160, 22);
+    g.fill(); g.stroke();
+
+    // Roaring chest firebox grate
+    g.fillStyle = '#090403';
+    g.fillRect(-44, 16, 88, 66);
+    const fg = g.createLinearGradient(0, 82, 0, 16);
+    fg.addColorStop(0, '#fef08a');
+    fg.addColorStop(0.4, '#f97316');
+    fg.addColorStop(1, '#7f1d1d');
+    g.fillStyle = fg;
+    g.globalAlpha = pulse;
+    g.fillRect(-42, 22, 84, 58);
+    g.globalAlpha = 1;
+    // Grate bars
+    g.fillStyle = '#1b110f';
+    for (let x = -34; x <= 34; x += 17) {
+      g.fillRect(x - 3, 14, 6, 70);
+    }
+
+    // Corrugated flue arms
+    g.strokeStyle = '#2d201c';
+    g.lineWidth = 24;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-66, 8); g.lineTo(-98, 72 + Math.sin(t * 3) * 8);
+    g.moveTo(66, 8); g.lineTo(98, 72 + Math.cos(t * 3) * 8);
+    g.stroke();
+
+    // Furnace helmet head
+    g.save();
+    g.translate(0, -34);
+    g.rotate(pose === 'door' ? 0.1 : Math.sin(t * 2.1) * 0.05);
+    g.fillStyle = '#261a16';
+    g.strokeStyle = '#9a3412';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.roundRect(-54, -76, 108, 92, 16);
+    g.fill(); g.stroke();
+
+    // Smoke stack horns
+    g.fillStyle = '#1a110f';
+    g.fillRect(-46, -104, 18, 32);
+    g.fillRect(28, -104, 18, 32);
+
+    // Pilot-light eyes
+    [-22, 22].forEach(ex => {
+      const eg = g.createRadialGradient(ex, -36, 1, ex, -36, 18);
+      eg.addColorStop(0, '#fef9c3');
+      eg.addColorStop(0.5, '#f97316');
+      eg.addColorStop(1, 'rgba(124,45,18,0)');
+      g.fillStyle = eg;
+      g.beginPath(); g.arc(ex, -36, 17 * (0.9 + pulse * 0.15), 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(ex, -36, 4.5, 0, Math.PI * 2); g.fill();
+    });
+
+    // Cracked furnace grate jaw
+    const open = pose === 'scare' ? 30 + Math.sin(t * 48) * 12 : pose === 'door' ? 14 : 6;
+    g.fillStyle = '#f97316';
+    g.globalAlpha = pulse;
+    g.fillRect(-36, -6, 72, 12 + open);
+    g.globalAlpha = 1;
+    g.fillStyle = '#140b09';
+    for (let x = -30; x <= 30; x += 12) {
+      g.fillRect(x - 2.5, -8, 5, 16 + open);
+    }
+    g.restore();
+
+    // Floating embers
+    g.fillStyle = '#fdba74';
+    for (let i = 0; i < 6; i++) {
+      const ey = ((t * 55 + i * 31) % 160) - 90;
+      const ex = Math.sin(t * 4 + i * 2) * 58;
+      g.globalAlpha = Math.max(0, 1 - Math.abs(ey) / 95) * light;
+      g.fillRect(ex, -ey, 3, 3);
+    }
+    g.globalAlpha = 1;
+    g.restore();
+  }
+
+  function drawCoil(g, cx, cy, scale, t, pose = 'idle') {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+
+    // Thrashing copper-coil tendrils
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const sway = Math.sin(t * 8 + i * 1.4) * (pose === 'scare' ? 32 : 16);
+      g.strokeStyle = i % 3 === 0 ? '#b45309' : '#78350f';
+      g.lineWidth = 7 - (i % 3);
+      g.beginPath();
+      g.moveTo(side * 12, -40 + i * 12);
+      g.bezierCurveTo(
+        side * 75, -20 + sway,
+        side * 42, 45 - sway,
+        side * (88 + sway * 0.6), 75 + Math.cos(t * 6 + i) * 18
+      );
+      g.stroke();
+    }
+
+    // Finned radiator core
+    g.fillStyle = '#291c14';
+    g.beginPath();
+    g.arc(0, 0, 56, 0, Math.PI * 2);
+    g.fill();
+    for (let x = -42; x <= 42; x += 9) {
+      g.fillStyle = '#5c4033';
+      g.fillRect(x, -42, 3, 84);
+    }
+
+    // Brass thermostat skull
+    g.save();
+    g.rotate(Math.sin(t * 14) * (pose === 'scare' ? 0.25 : 0.08));
+    g.fillStyle = '#a16207';
+    g.strokeStyle = '#fde047';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(0, -14, 42, 0, Math.PI * 2);
+    g.fill(); g.stroke();
+
+    // Red gauge eyes with trembling needles
+    [-17, 17].forEach((ex, i) => {
+      g.fillStyle = '#0f0505';
+      g.beginPath(); g.arc(ex, -20, 14, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ef4444';
+      g.beginPath(); g.arc(ex, -20, 11, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(ex, -20);
+      const a = -1.2 + Math.sin(t * 22 + i * 2) * 1.4;
+      g.lineTo(ex + Math.cos(a) * 10, -20 + Math.sin(a) * 10);
+      g.stroke();
+    });
+
+    // Sawtooth snapping bimetallic jaw
+    const open = pose === 'scare' ? 24 + Math.abs(Math.sin(t * 42)) * 18 : 8 + Math.sin(t * 9) * 3;
+    g.fillStyle = '#090404';
+    g.fillRect(-26, 4, 52, open);
+    g.fillStyle = '#fcd34d';
+    for (let x = -22; x <= 22; x += 9) {
+      g.beginPath();
+      g.moveTo(x - 4, 4); g.lineTo(x + 4, 4); g.lineTo(x, 12 + open * 0.35); g.fill();
+    }
+    g.restore();
+    g.restore();
+  }
+
+  function drawFreon(g, cx, cy, scale, t, pose = 'idle') {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    const jitter = Math.random() > 0.88 ? (Math.random() - 0.5) * 14 : 0;
+    g.translate(jitter, Math.sin(t * 3.5) * 6);
+
+    const gGrad = g.createRadialGradient(0, -10, 10, 0, -10, 130);
+    gGrad.addColorStop(0, 'rgba(125, 211, 252, 0.55)');
+    gGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    g.fillStyle = gGrad;
+    g.beginPath(); g.arc(0, -10, 130, 0, Math.PI * 2); g.fill();
+
+    // Tall frozen mannequin silhouette
+    g.fillStyle = 'rgba(186, 230, 253, 0.25)';
+    g.strokeStyle = '#7dd3fc';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.roundRect(-44, 10, 88, 150, 28);
+    g.fill(); g.stroke();
+
+    // Rectangular cracked thermostat face
+    g.fillStyle = '#0f2330';
+    g.strokeStyle = '#bae6fd';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.roundRect(-50, -76, 100, 84, 12);
+    g.fill(); g.stroke();
+
+    // LCD readout eyes: ERR / 00°F
+    g.fillStyle = '#e0f2fe';
+    g.font = 'bold 26px "Courier New", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const label = pose === 'scare' ? '00°F' : (Math.sin(t * 7) > -0.2 ? 'ERR' : '---');
+    g.fillText(label, 0, -40);
+
+    // Cracked glass lines
+    g.strokeStyle = 'rgba(224, 242, 254, 0.78)';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(-48, -68); g.lineTo(-10, -32); g.lineTo(24, -4);
+    g.moveTo(-10, -32); g.lineTo(-22, 6);
+    g.moveTo(32, -74); g.lineTo(12, -38);
+    g.stroke();
+
+    g.restore();
+  }
+
+  /* =========================================================================
+   *  OFFICE BOOTH RENDERER (virtual 1600 x 900 scene)
+   * ========================================================================= */
+  function drawOffice(g, w, h) {
+    const isPortrait = h > w * 1.02;
+    const virtH = isPortrait ? 1160 : 900;
+    const virtW = 1600;
+    const scale = Math.max(h / virtH, w / virtW);
+    const drawnW = virtW * scale;
+    const maxOffset = Math.max(0, drawnW - w);
+    const offsetX = -camPan * maxOffset;
+    const offsetY = (h - 900 * scale) * (isPortrait ? 0.54 : 0.5);
+
+    const shakeX = (Math.random() - 0.5) * shakeAmp * 2;
+    const shakeY = (Math.random() - 0.5) * shakeAmp * 2;
+
+    g.save();
+    // Base abyss outside booth bounds
+    g.fillStyle = '#05080b';
+    g.fillRect(0, 0, w, h);
+
+    g.translate(offsetX + shakeX, offsetY + shakeY);
+    g.scale(scale, scale);
+
+    // Extended ceiling / floor for portrait iPhone framing
+    g.fillStyle = '#090e12';
+    g.fillRect(0, -320, virtW, 330);
+    g.fillStyle = '#0a0d10';
+    g.fillRect(0, 890, virtW, 360);
+
+    // Extended upper main trunk duct pipe visible on tall screens
+    g.fillStyle = '#192229';
+    g.fillRect(580, -280, 440, 300);
+    g.strokeStyle = '#2d3c47';
+    g.lineWidth = 6;
+    for (let ry = -240; ry <= 0; ry += 60) {
+      g.beginPath(); g.moveTo(580, ry); g.lineTo(1020, ry); g.stroke();
+    }
+
+    const powerOut = mode === 'blackout';
+    const flicker = powerOut ? 0 : (0.94 + Math.sin(globalTime * 41) * 0.03 + (Math.random() > 0.985 ? -0.25 : 0));
+
+    // Back steel wall
+    const wallGrad = g.createLinearGradient(0, 0, 0, 900);
+    wallGrad.addColorStop(0, powerOut ? '#050709' : '#161f24');
+    wallGrad.addColorStop(0.55, powerOut ? '#06080b' : '#1f2b31');
+    wallGrad.addColorStop(1, powerOut ? '#030506' : '#0d1316');
+    g.fillStyle = wallGrad;
+    g.fillRect(0, 0, virtW, 900);
+
+    // Vertical corrugated galvanized steel ribs
+    g.strokeStyle = powerOut ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)';
+    g.lineWidth = 4;
+    for (let x = 390; x < 1210; x += 48) {
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 900); g.stroke();
+    }
+
+    // Wall grime stains & condensation streaks
+    g.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    g.fillRect(420, 0, 18, 420);
+    g.fillRect(1080, 0, 26, 360);
+    g.fillRect(610, 460, 40, 240);
+
+    // Overhead fluorescent ceiling cone
+    if (!powerOut) {
+      const tubeGrad = g.createRadialGradient(800, 70, 20, 800, 320, 560);
+      tubeGrad.addColorStop(0, `rgba(186, 238, 224, ${0.28 * flicker})`);
+      tubeGrad.addColorStop(0.5, `rgba(92, 138, 128, ${0.09 * flicker})`);
+      tubeGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = tubeGrad;
+      g.fillRect(200, 0, 1200, 900);
+    }
+
+    // Safety hazard stripe baseboard
+    g.fillStyle = powerOut ? '#14130b' : '#252110';
+    g.fillRect(360, 720, 880, 28);
+    g.fillStyle = powerOut ? '#221b08' : '#7a5c12';
+    for (let x = 360; x < 1240; x += 46) {
+      g.beginPath();
+      g.moveTo(x, 748); g.lineTo(x + 20, 720); g.lineTo(x + 36, 720); g.lineTo(x + 16, 748);
+      g.closePath(); g.fill();
+    }
+
+    // Overhead main supply trunk & CEILING REGISTER (COIL's entry!)
+    g.fillStyle = '#182128';
+    g.strokeStyle = '#334552';
+    g.lineWidth = 4;
+    g.fillRect(580, 0, 440, 135);
+    g.strokeRect(580, 0, 440, 135);
+
+    // Dark recessed register opening
+    const coilAtTop = ai && ai.coilStage === 4 && !powerOut;
+    g.save();
+    g.translate(coilAtTop ? (Math.random() - 0.5) * 8 : 0, 0);
+    g.fillStyle = '#040608';
+    g.fillRect(640, 18, 320, 102);
+
+    if (coilAtTop) {
+      // Glowing red needle eyes peeking between ceiling louvers!
+      g.fillStyle = 'rgba(239, 68, 68, 0.25)';
+      g.fillRect(640, 18, 320, 102);
+      drawCoil(g, 800, 70, 0.92, globalTime, 'idle');
+    }
+
+    // Slatted louver bars
+    g.fillStyle = '#2c3b46';
+    for (let y = 26; y <= 112; y += 16) {
+      g.fillRect(642, y, 316, 5);
+    }
+
+    // Animated CEILING SEAL DAMPER shutter sliding horizontally/down
+    if (ceilDoorPos > 0.02) {
+      const shH = 104 * ceilDoorPos;
+      g.fillStyle = '#2e3a42';
+      g.fillRect(640, 18, 320, shH);
+      g.strokeStyle = '#4ade80';
+      g.lineWidth = 3;
+      for (let ry = 30; ry < 18 + shH; ry += 18) {
+        g.strokeStyle = 'rgba(15, 23, 28, 0.7)';
+        g.beginPath(); g.moveTo(640, ry); g.lineTo(960, ry); g.stroke();
+      }
+      g.strokeStyle = '#94a3b8';
+      g.strokeRect(640, 18, 320, shH);
+    }
+    g.restore();
+
+    // Wall label plaque
+    g.fillStyle = '#12191e';
+    g.strokeStyle = '#3b4e59';
+    g.lineWidth = 2;
+    g.fillRect(650, 148, 300, 26);
+    g.strokeRect(650, 148, 300, 26);
+    g.fillStyle = coilAtTop ? '#f87171' : '#8ea59c';
+    g.font = 'bold 13px "Courier New", monospace';
+    g.textAlign = 'center';
+    g.fillText(ceilDoorClosed ? 'MAIN TRUNK: SEALED' : (coilAtTop ? '⚠ OVERHEAD BREACH!' : 'MAIN SUPPLY TRUNK 06'), 800, 166);
+
+    // Wall piping & conduit cables
+    g.strokeStyle = powerOut ? '#0d1417' : '#2a3942';
+    g.lineWidth = 14;
+    g.beginPath();
+    g.moveTo(395, 210); g.lineTo(1205, 210);
+    g.moveTo(395, 244); g.lineTo(600, 244); g.lineTo(600, 560);
+    g.moveTo(1205, 260); g.lineTo(1000, 260); g.lineTo(1000, 560);
+    g.stroke();
+
+    // Analog Wall Thermometer (live tempF!)
+    drawGauge(g, 520, 355, 58, (tempF - 55) / 55, 'TEMP °F', `${Math.round(tempF)}°`, tempF >= 88 ? '#f87171' : tempF >= 78 ? '#fbbf24' : '#7dd3fc', powerOut);
+    // Analog Refrigerant Pressure Gauge (live Freon charge!)
+    const fFrac = ai ? ai.freonCharge / 100 : 0.1;
+    drawGauge(g, 1080, 355, 58, fFrac, 'R-22 PSI', `${Math.round(fFrac * 100)}`, fFrac >= 0.7 ? '#f87171' : '#86efac', powerOut);
+
+    // Vintage 1987 Safety Poster on back wall
+    g.save();
+    g.translate(800, 345);
+    g.rotate(-0.025);
+    g.fillStyle = powerOut ? '#101414' : '#222b29';
+    g.strokeStyle = powerOut ? '#1f2626' : '#4a5d58';
+    g.lineWidth = 3;
+    g.fillRect(-105, -108, 210, 210);
+    g.strokeRect(-105, -108, 210, 210);
+    if (!powerOut) {
+      g.fillStyle = '#c8d6cc';
+      g.font = 'bold 17px "Impact", "Arial Narrow", sans-serif';
+      g.textAlign = 'center';
+      g.fillText('COLD-STORAGE B4', 0, -78);
+      g.fillStyle = '#eab308';
+      g.fillRect(-84, -64, 168, 24);
+      g.fillStyle = '#111';
+      g.font = 'bold 13px "Courier New", monospace';
+      g.fillText('WATCH CAM 05', 0, -47);
+      // Stylized fan emblem
+      g.save();
+      g.translate(0, 12);
+      g.rotate(globalTime * (powerOut ? 0 : 0.6));
+      g.strokeStyle = '#5c7c76';
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(0, 0, 42, 0, Math.PI * 2); g.stroke();
+      for (let b = 0; b < 4; b++) {
+        g.rotate(Math.PI / 2);
+        g.fillStyle = '#38514e';
+        g.beginPath(); g.ellipse(18, 0, 18, 7, 0.3, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+      g.fillStyle = '#92a89f';
+      g.font = 'bold 11px "Courier New", monospace';
+      g.fillText('EST. 1987 • FREON SAFE', 0, 82);
+    }
+    g.restore();
+
+    // ---- LEFT INTAKE DUCT OPENING ----
+    drawSideDuct(g, 96, 170, 286, 570, 'left', leftLight, leftDoorPos, powerOut);
+
+    // ---- RIGHT EXHAUST DUCT OPENING ----
+    drawSideDuct(g, 1218, 170, 286, 570, 'right', rightLight, rightDoorPos, powerOut);
+
+    // ---- CONTROL DESK & PROPS ----
+    // Desk legs
+    g.fillStyle = '#0e1418';
+    g.fillRect(435, 610, 32, 260);
+    g.fillRect(1133, 610, 32, 260);
+
+    // Galvanized steel desk top
+    const deskGrad = g.createLinearGradient(0, 560, 0, 680);
+    deskGrad.addColorStop(0, powerOut ? '#101518' : '#35444d');
+    deskGrad.addColorStop(1, powerOut ? '#070a0c' : '#1b242a');
+    g.fillStyle = deskGrad;
+    g.beginPath();
+    g.moveTo(410, 650); g.lineTo(485, 575); g.lineTo(1115, 575); g.lineTo(1190, 650);
+    g.closePath();
+    g.fill();
+    g.fillStyle = powerOut ? '#0a0d10' : '#192228';
+    g.fillRect(410, 650, 780, 34);
+
+    // Spinning Desk Box Fan (speeds down on blackout!)
+    g.save();
+    g.translate(800, 520);
+    g.fillStyle = '#151c20';
+    g.fillRect(-18, 48, 36, 38);
+    g.fillRect(-46, 80, 92, 16);
+    g.fillStyle = '#0c1114';
+    g.strokeStyle = powerOut ? '#1e272d' : '#4a5f6b';
+    g.lineWidth = 6;
+    g.beginPath(); g.arc(0, 0, 76, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.save();
+    const fanSpeed = powerOut ? Math.max(0, 12 - blackoutTimer * 3.5) : 14;
+    g.rotate(globalTime * fanSpeed);
+    g.fillStyle = powerOut ? '#1a2329' : '#2e414c';
+    for (let i = 0; i < 4; i++) {
+      g.rotate(Math.PI / 2);
+      g.beginPath();
+      g.ellipse(34, 0, 30, 15, 0.25, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    // Wire guard rings
+    g.strokeStyle = 'rgba(130, 155, 168, 0.28)';
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(0, 0, 24, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#33444e';
+    g.beginPath(); g.arc(0, 0, 13, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    // Rattling coffee mug with rising steam
+    const mugJitter = shakeAmp > 2 ? Math.sin(globalTime * 45) * 3 : 0;
+    g.save();
+    g.translate(970 + mugJitter, 588);
+    g.fillStyle = '#cbd5e1';
+    g.fillRect(-16, -24, 32, 34);
+    g.strokeStyle = '#cbd5e1';
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(16, -8, 9, -Math.PI / 2, Math.PI / 2); g.stroke();
+    g.fillStyle = '#3b2416';
+    g.fillRect(-13, -22, 26, 6);
+    if (!powerOut) {
+      g.strokeStyle = 'rgba(226, 232, 240, 0.26)';
+      g.lineWidth = 3;
+      for (let i = 0; i < 2; i++) {
+        const sy = ((globalTime * 24 + i * 16) % 34);
+        g.beginPath();
+        g.moveTo(-5 + i * 10, -28 - sy * 0.4);
+        g.quadraticCurveTo(Math.sin(globalTime * 3 + i) * 8, -42 - sy, -2 + i * 8, -60 - sy);
+        g.stroke();
+      }
+    }
+    g.restore();
+
+    // Tiny blinking BMS junction monitor on left of desk
+    g.fillStyle = '#0d1417';
+    g.strokeStyle = '#394b54';
+    g.lineWidth = 3;
+    g.fillRect(540, 540, 118, 72);
+    g.strokeRect(540, 540, 118, 72);
+    if (!powerOut) {
+      g.fillStyle = '#052e16';
+      g.fillRect(548, 548, 102, 50);
+      g.strokeStyle = '#4ade80';
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let x = 0; x < 98; x += 6) {
+        const y = 573 + Math.sin(globalTime * 7 + x * 0.16) * (ai && ai.coilStage >= 3 ? 14 : 6);
+        if (x === 0) g.moveTo(550 + x, y); else g.lineTo(550 + x, y);
+      }
+      g.stroke();
+    }
+
+    // Floating dust motes in booth light
+    if (!powerOut) {
+      for (const d of dust) {
+        g.fillStyle = `rgba(210, 235, 226, ${d.a * 0.55})`;
+        g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill();
+      }
+    }
+
+    // Transient particle bursts
+    for (const p of bursts) {
+      const a = Math.max(0, p.life / p.maxLife);
+      g.globalAlpha = a;
+      g.fillStyle = p.color;
+      g.beginPath(); g.arc(p.x, p.y, p.r * a, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+
+    // Heat haze overlay when booth temp climbs high
+    if (tempF >= 84 && !powerOut) {
+      const alpha = Math.min(0.32, (tempF - 84) / 52) + overheatFlash * 0.25;
+      g.fillStyle = `rgba(234, 88, 12, ${alpha})`;
+      g.fillRect(0, -320, virtW, 1540);
+    }
+
+    g.restore();
+
+    // Freon frost creeping over screen edges (Night 2+)
+    if (ai && ai.freonCharge > 25 && mode === 'playing') {
+      const fAlpha = Math.min(0.68, (ai.freonCharge - 25) / 100);
+      const fg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.22, w / 2, h / 2, Math.max(w, h) * 0.72);
+      fg.addColorStop(0, 'rgba(186, 230, 253, 0)');
+      fg.addColorStop(1, `rgba(125, 211, 252, ${fAlpha})`);
+      g.fillStyle = fg;
+      g.fillRect(0, 0, w, h);
+    }
+
+    // Freon invading right in front of you!
+    if (ai && ai.freonInvading && mode === 'playing') {
+      drawFreon(g, w / 2, h * 0.48, Math.min(w, h) / 290, globalTime, 'idle');
+    }
+  }
+
+  function drawGauge(g, cx, cy, r, frac, label, valText, color, powerOut) {
+    const f = Math.max(0, Math.min(1, frac));
+    g.save();
+    g.translate(cx, cy);
+    g.fillStyle = '#0c1215';
+    g.strokeStyle = '#475b66';
+    g.lineWidth = 6;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (!powerOut) {
+      g.strokeStyle = 'rgba(255,255,255,0.16)';
+      g.lineWidth = 6;
+      g.beginPath(); g.arc(0, 0, r - 12, Math.PI * 0.75, Math.PI * 2.25); g.stroke();
+      g.strokeStyle = color;
+      g.beginPath(); g.arc(0, 0, r - 12, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * f)); g.stroke();
+
+      // Trembling needle
+      const ang = Math.PI * (0.75 + 1.5 * f) + Math.sin(globalTime * 19) * 0.03;
+      g.strokeStyle = '#f8fafc';
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang) * (r - 16), Math.sin(ang) * (r - 16)); g.stroke();
+      g.fillStyle = color;
+      g.font = 'bold 14px "Courier New", monospace';
+      g.textAlign = 'center';
+      g.fillText(valText, 0, r * 0.46);
+      g.fillStyle = '#8aa098';
+      g.font = 'bold 10px "Courier New", monospace';
+      g.fillText(label, 0, r + 16);
+    }
+    g.restore();
+  }
+
+  function drawSideDuct(g, x, y, w, h, side, lightOn, doorPos, powerOut) {
+    // Heavy riveted steel frame
+    g.fillStyle = '#141d23';
+    g.fillRect(x - 16, y - 16, w + 32, h + 32);
+    g.strokeStyle = '#334552';
+    g.lineWidth = 4;
+    g.strokeRect(x - 16, y - 16, w + 32, h + 32);
+
+    // Interior duct recess
+    g.save();
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+
+    g.fillStyle = '#030507';
+    g.fillRect(x, y, w, h);
+
+    // Depth ribs in dark duct tunnel
+    const flicker = lightOn ? (0.86 + Math.random() * 0.14) : 0;
+    if (lightOn && !powerOut) {
+      const cone = g.createLinearGradient(x, y, x + w, y + h);
+      if (side === 'left') {
+        cone.addColorStop(0, `rgba(186, 230, 253, ${0.38 * flicker})`);
+        cone.addColorStop(1, `rgba(14, 116, 144, ${0.12 * flicker})`);
+      } else {
+        cone.addColorStop(0, `rgba(253, 186, 116, ${0.36 * flicker})`);
+        cone.addColorStop(1, `rgba(154, 52, 18, ${0.14 * flicker})`);
+      }
+      g.fillStyle = cone;
+      g.fillRect(x, y, w, h);
+    }
+
+    // Perspective duct rings
+    g.strokeStyle = lightOn ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.03)';
+    g.lineWidth = 3;
+    for (let i = 1; i <= 4; i++) {
+      const pad = i * 26;
+      g.strokeRect(x + pad, y + pad * 1.15, w - pad * 2, h - pad * 2.2);
+    }
+
+    // Monster lurking in doorway!
+    if (side === 'left') {
+      if (powerOut && mode === 'blackout') {
+        // Eerie glowing pilot eyes blinking in pitch darkness!
+        const blinkOn = Math.sin(globalTime * 11) > -0.25 && blackoutTimer > 1.0;
+        if (blinkOn) {
+          g.save();
+          g.translate(x + w / 2, y + h * 0.44);
+          g.fillStyle = '#38bdf8';
+          g.shadowColor = '#38bdf8';
+          g.shadowBlur = 22;
+          g.beginPath(); g.arc(-26, 0, 10, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(26, 0, 10, 0, Math.PI * 2); g.fill();
+          g.restore();
+        }
+      } else if (lightOn && ai && ai.chillerPos === 3) {
+        drawChiller(g, x + w * 0.52, y + h * 0.55, 1.62, globalTime, 'door', flicker);
+      }
+    } else {
+      if (lightOn && ai && ai.furnacePos === 3) {
+        drawFurnace(g, x + w * 0.48, y + h * 0.55, 1.62, globalTime, 'door', flicker);
+      }
+    }
+
+    // Industrial horizontal grille bars behind glass
+    g.fillStyle = 'rgba(20, 28, 34, 0.35)';
+    for (let gy = y + 36; gy < y + h; gy += 64) {
+      g.fillRect(x, gy, w, 6);
+    }
+
+    // Animated Corrugated Steel Blast Damper Shutter
+    if (doorPos > 0.01) {
+      const shH = h * doorPos;
+      const shY = y;
+      const dGrad = g.createLinearGradient(x, shY, x + w, shY);
+      dGrad.addColorStop(0, '#2a343b');
+      dGrad.addColorStop(0.5, '#3e4d57');
+      dGrad.addColorStop(1, '#20282e');
+      g.fillStyle = dGrad;
+      g.fillRect(x, shY, w, shH);
+      for (let ry = shY + 26; ry < shY + shH - 10; ry += 32) {
+        g.fillStyle = 'rgba(0,0,0,0.34)';
+        g.fillRect(x, ry, w, 6);
+        g.fillStyle = 'rgba(255,255,255,0.08)';
+        g.fillRect(x, ry + 6, w, 3);
+      }
+      // Yellow/black caution bottom lip
+      g.fillStyle = '#eab308';
+      g.fillRect(x, shY + shH - 16, w, 16);
+      g.fillStyle = '#111';
+      for (let sx = x; sx < x + w; sx += 28) {
+        g.beginPath();
+        g.moveTo(sx, shY + shH); g.lineTo(sx + 10, shY + shH - 16);
+        g.lineTo(sx + 20, shY + shH - 16); g.lineTo(sx + 10, shY + shH);
+        g.closePath(); g.fill();
+      }
+    }
+
+    g.restore();
+
+    // Small stenciled duct label above frame
+    g.fillStyle = side === 'left' ? '#7dd3fc' : '#fdba74';
+    g.font = 'bold 15px "Courier New", monospace';
+    g.textAlign = 'center';
+    g.fillText(side === 'left' ? 'INTAKE WEST' : 'EXHAUST EAST', x + w / 2, y - 26);
+  }
+
+  /* =========================================================================
+   *  BMS CCTV CAMERA RENDERER (7 distinct live-animated horror feeds!)
+   * ========================================================================= */
+  function drawCameraView(g, w, h) {
+    // Dark green/blue phosphor security background
+    const isCold = activeCam === 0 || activeCam === 2 || activeCam === 6;
+    const bg = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.72);
+    bg.addColorStop(0, isCold ? '#0f2226' : '#122217');
+    bg.addColorStop(1, '#040706');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+
+    // Gentle CCTV camera pan sweep
+    const sway = Math.sin(globalTime * 0.42) * 28;
+    const cx = w / 2 + sway;
+    const cy = h * 0.46;
+    const u = Math.min(w, h) / 480;
+
+    g.save();
+    if (activeCam === 0) {
+      // CAM 01: Rooftop Condenser
+      g.fillStyle = '#09151a';
+      g.fillRect(0, 0, w, h * 0.55);
+      // Giant spinning rooftop cooling fan
+      g.save();
+      g.translate(cx - 40 * u, cy - 10 * u);
+      g.strokeStyle = '#31545c';
+      g.lineWidth = 10 * u;
+      g.beginPath(); g.arc(0, 0, 125 * u, 0, Math.PI * 2); g.stroke();
+      g.rotate(globalTime * 1.4);
+      g.fillStyle = '#183238';
+      for (let i = 0; i < 6; i++) {
+        g.rotate(Math.PI / 3);
+        g.beginPath(); g.ellipse(62 * u, 0, 56 * u, 16 * u, 0.2, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+      // Moonlight streaks & drifting frost
+      g.fillStyle = 'rgba(186, 230, 253, 0.45)';
+      for (let i = 0; i < 20; i++) {
+        const fx = ((i * 97 + globalTime * 28) % w);
+        const fy = ((i * 67 + globalTime * 42) % h);
+        g.fillRect(fx, fy, 3, 3);
+      }
+      if (ai && ai.chillerPos === 0) {
+        drawChiller(g, cx + 65 * u, cy + 40 * u, 1.05 * u, globalTime, 'idle', 0.85);
+      }
+    } else if (activeCam === 1) {
+      // CAM 02: Boiler Vault
+      g.strokeStyle = '#2d4233';
+      g.lineWidth = 6 * u;
+      g.fillStyle = '#141e18';
+      g.fillRect(cx - 210 * u, cy - 120 * u, 170 * u, 280 * u);
+      g.strokeRect(cx - 210 * u, cy - 120 * u, 170 * u, 280 * u);
+      // Glowing boiler sight glass
+      const p = 0.65 + Math.sin(globalTime * 7) * 0.3;
+      const gg = g.createRadialGradient(cx - 125 * u, cy + 20 * u, 4, cx - 125 * u, cy + 20 * u, 55 * u);
+      gg.addColorStop(0, `rgba(253, 186, 116, ${p})`);
+      gg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gg;
+      g.beginPath(); g.arc(cx - 125 * u, cy + 20 * u, 55 * u, 0, Math.PI * 2); g.fill();
+      if (ai && ai.furnacePos === 0) {
+        drawFurnace(g, cx + 75 * u, cy + 42 * u, 1.08 * u, globalTime, 'idle', 0.9);
+      }
+    } else if (activeCam === 2) {
+      // CAM 03: West Plenum perspective duct
+      drawDuctTunnel(g, cx, cy, w, h, '#2c5459', u);
+      if (ai && (ai.chillerPos === 1 || ai.chillerPos === 2)) {
+        const s = ai.chillerPos === 2 ? 1.55 * u : 0.85 * u;
+        drawChiller(g, cx + (ai.chillerPos === 2 ? 0 : 25 * u), cy + 32 * u, s, globalTime, ai.chillerPos === 2 ? 'door' : 'idle', 0.95);
+      }
+    } else if (activeCam === 3) {
+      // CAM 04: East Heat Stack perspective duct
+      drawDuctTunnel(g, cx, cy, w, h, '#523a29', u);
+      if (ai && (ai.furnacePos === 1 || ai.furnacePos === 2)) {
+        const s = ai.furnacePos === 2 ? 1.55 * u : 0.85 * u;
+        drawFurnace(g, cx + (ai.furnacePos === 2 ? 0 : -20 * u), cy + 32 * u, s, globalTime, ai.furnacePos === 2 ? 'door' : 'idle', 0.95);
+      }
+    } else if (activeCam === 4) {
+      // CAM 05: Filter Bay (Coil tears through pleated MERV curtain!)
+      const st = ai ? ai.coilStage : 0;
+      const bw = 340 * u, bh = 250 * u;
+      const bx = cx - bw / 2, by = cy - bh / 2;
+      g.fillStyle = '#070a09';
+      g.fillRect(bx, by, bw, bh);
+      // Pleated filter ribs
+      g.fillStyle = '#2b3d34';
+      for (let x = bx; x < bx + bw; x += 22 * u) {
+        g.fillRect(x, by, 14 * u, bh);
+      }
+      g.strokeStyle = '#6ee7b7';
+      g.lineWidth = 4 * u;
+      g.strokeRect(bx, by, bw, bh);
+
+      if (st === 1) {
+        // Slight tear + glowing needle eye peeking
+        g.fillStyle = '#050806';
+        g.beginPath(); g.ellipse(cx, cy, 46 * u, 32 * u, 0.2, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ef4444';
+        g.beginPath(); g.arc(cx - 8 * u, cy, 7 * u, 0, Math.PI * 2); g.fill();
+      } else if (st === 2) {
+        // Wider rip
+        g.fillStyle = '#050806';
+        g.beginPath(); g.ellipse(cx, cy, 88 * u, 74 * u, -0.1, 0, Math.PI * 2); g.fill();
+        drawCoil(g, cx, cy, 0.85 * u, globalTime, 'idle');
+      } else if (st === 3) {
+        // Coil bursting out!
+        g.fillStyle = '#050806';
+        g.fillRect(bx + 25 * u, by + 20 * u, bw - 50 * u, bh - 40 * u);
+        drawCoil(g, cx, cy + 12 * u, 1.32 * u, globalTime, 'scare');
+      } else if (st === 4) {
+        // Empty ripped hole + scratched warning!
+        g.fillStyle = '#040605';
+        g.fillRect(bx + 20 * u, by + 18 * u, bw - 40 * u, bh - 36 * u);
+        g.fillStyle = '#f87171';
+        g.font = `bold ${Math.round(32 * u)}px "Impact", sans-serif`;
+        g.textAlign = 'center';
+        g.fillText('LOOK UP', cx, cy + 8 * u);
+      }
+    } else if (activeCam === 5) {
+      // CAM 06: Overhead Main Trunk (rapid lunge animation!)
+      drawDuctTunnel(g, cx, cy, w, h, '#3d3c2b', u);
+      if (ai && ai.coilStage === 4) {
+        const cfg = NIGHT_CONFIG[currentNight];
+        const prog = Math.max(0, Math.min(1, 1 - ai.coilRunTimer / cfg.coilGrace));
+        drawCoil(g, cx, cy + prog * 42 * u, (0.55 + prog * 1.45) * u, globalTime, 'scare');
+      }
+    } else if (activeCam === 6) {
+      // CAM 07: Refrigerant Locker (R-22 cylinders + Freon!)
+      for (let i = -2; i <= 2; i++) {
+        const tx = cx + i * 68 * u;
+        g.fillStyle = '#1d4c5c';
+        g.strokeStyle = '#7dd3fc';
+        g.lineWidth = 2.5 * u;
+        g.beginPath();
+        g.roundRect(tx - 20 * u, cy - 40 * u, 40 * u, 165 * u, 18 * u);
+        g.fill(); g.stroke();
+        g.fillStyle = '#e0f2fe';
+        g.font = `bold ${Math.round(10 * u)}px monospace`;
+        g.textAlign = 'center';
+        g.fillText('R-22', tx, cy + 28 * u);
+      }
+      const charge = ai ? ai.freonCharge : 0;
+      if (charge >= 22) {
+        g.globalAlpha = Math.min(1, (charge - 18) / 55);
+        drawFreon(g, cx, cy + 16 * u, (0.85 + charge * 0.0045) * u, globalTime, charge >= 80 ? 'scare' : 'idle');
+        g.globalAlpha = 1;
+      }
+    }
+    g.restore();
+
+    // Phosphor green/cyan night-vision grain & static bands
+    const staticAlpha = 0.08 + staticTimer * 1.6 + camSwitchFlash * 0.35;
+    g.fillStyle = `rgba(180, 255, 210, ${Math.min(0.65, staticAlpha)})`;
+    for (let i = 0; i < (staticTimer > 0 ? 46 : 12); i++) {
+      g.fillRect(Math.random() * w, Math.random() * h, 14 + Math.random() * 140, 2 + Math.random() * 3);
+    }
+
+    // Rolling VHS tracking line
+    const rollY = (globalTime * 110) % h;
+    g.fillStyle = 'rgba(200, 255, 220, 0.06)';
+    g.fillRect(0, rollY, w, 26);
+
+    // Camera bezel frame & REC header
+    const pad = Math.max(10, Math.min(w, h) * 0.025);
+    g.strokeStyle = 'rgba(134, 239, 172, 0.48)';
+    g.lineWidth = 2;
+    g.strokeRect(pad, pad + 56, w - pad * 2, h - pad * 2 - 118);
+
+    // Top-left live label inside feed
+    const blinkRec = Math.sin(globalTime * 5) > -0.15;
+    if (blinkRec) {
+      g.fillStyle = '#ef4444';
+      g.beginPath(); g.arc(pad + 20, pad + 78, 6, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#dcfce7';
+    g.font = 'bold 14px "Courier New", monospace';
+    g.textAlign = 'left';
+    g.fillText(CAM_NAMES[activeCam], pad + 34, pad + 83);
+  }
+
+  function drawDuctTunnel(g, cx, cy, w, h, strokeColor, u) {
+    g.strokeStyle = strokeColor;
+    for (let i = 0; i < 6; i++) {
+      const s = 1 - i * 0.145;
+      g.lineWidth = (4 - i * 0.45) * u;
+      g.strokeRect(cx - w * 0.42 * s, cy - h * 0.34 * s, w * 0.84 * s, h * 0.68 * s);
+    }
+    // Corner seam perspective lines
+    g.lineWidth = 2 * u;
+    g.beginPath();
+    g.moveTo(0, 0); g.lineTo(cx - 56 * u, cy - 42 * u);
+    g.moveTo(w, 0); g.lineTo(cx + 56 * u, cy - 42 * u);
+    g.moveTo(0, h); g.lineTo(cx - 56 * u, cy + 42 * u);
+    g.moveTo(w, h); g.lineTo(cx + 56 * u, cy + 42 * u);
+    g.stroke();
+  }
+
+  /* =========================================================================
+   *  TITLE SCREEN ANIMATED HORROR HALLWAY
+   * ========================================================================= */
+  function drawTitleScene(g, w, h) {
+    g.fillStyle = '#05090d';
+    g.fillRect(0, 0, w, h);
+
+    const cx = w / 2, cy = h * 0.46;
+    const u = Math.min(w, h) / 480;
+
+    // Massive moody silhouette duct fan spinning behind title
+    g.save();
+    g.translate(cx, cy);
+    const glow = g.createRadialGradient(0, 0, 20, 0, 0, 320 * u);
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    glow.addColorStop(0.6, 'rgba(14, 42, 54, 0.12)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow;
+    g.beginPath(); g.arc(0, 0, 320 * u, 0, Math.PI * 2); g.fill();
+
+    g.rotate(globalTime * 0.65);
+    g.fillStyle = '#0b141b';
+    for (let i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3);
+      g.beginPath(); g.ellipse(150 * u, 0, 145 * u, 36 * u, 0.25, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+
+    // Random sinister Chiller-01 / Furnace-9 flash in background!
+    const pulse = Math.sin(globalTime * 1.15);
+    if (pulse > 0.55) {
+      g.save();
+      g.globalAlpha = Math.min(0.62, (pulse - 0.55) * 2.2);
+      if (Math.floor(globalTime / 5) % 2 === 0) {
+        drawChiller(g, cx, cy + 45 * u, 1.55 * u, globalTime, 'door', 1);
+      } else {
+        drawFurnace(g, cx, cy + 45 * u, 1.55 * u, globalTime, 'door', 1);
+      }
+      g.restore();
+    }
+
+    // Drifting cold mist / dust
+    g.fillStyle = 'rgba(186, 230, 253, 0.22)';
+    for (const d of dust) {
+      const px = (d.x / 1600) * w;
+      const py = (d.y / 900) * h;
+      g.beginPath(); g.arc(px, py, d.r * 1.1, 0, Math.PI * 2); g.fill();
+    }
+
+    // Subtle VHS jitter slice
+    if (Math.random() > 0.94) {
+      g.fillStyle = 'rgba(125, 211, 252, 0.08)';
+      g.fillRect(0, Math.random() * h, w, 10 + Math.random() * 18);
+    }
+  }
+
+  /* =========================================================================
+   *  FULL-SCREEN ANIMATED JUMPSCARE RENDERER
+   * ========================================================================= */
+  function drawJumpscare(g, w, h) {
+    const t = jumpscareTimer;
+    const flash = Math.sin(t * 58) > 0;
+    const baseCol = jumpscareWho === 'furnace' ? (flash ? '#7f1d1d' : '#090403')
+      : jumpscareWho === 'coil' ? (flash ? '#451a03' : '#080504')
+      : (flash ? '#082f49' : '#03070b');
+    g.fillStyle = baseCol;
+    g.fillRect(0, 0, w, h);
+
+    const cx = w / 2 + (Math.random() - 0.5) * 44;
+    const cy = h * 0.5 + (Math.random() - 0.5) * 44;
+    const lunge = 1.6 + Math.min(1.6, t * 5.2);
+    const u = (Math.min(w, h) / 360) * lunge;
+
+    if (jumpscareWho === 'chiller') drawChiller(g, cx, cy, u, globalTime * 2, 'scare', 1.4);
+    else if (jumpscareWho === 'furnace') drawFurnace(g, cx, cy, u, globalTime * 2, 'scare', 1.4);
+    else if (jumpscareWho === 'coil') drawCoil(g, cx, cy, u * 1.05, globalTime * 2, 'scare');
+    else drawFreon(g, cx, cy, u * 1.1, globalTime * 2, 'scare');
+
+    // Cracked glass/frost vignette bursts
+    g.strokeStyle = flash ? 'rgba(255,255,255,0.45)' : 'rgba(248,113,113,0.35)';
+    g.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      g.moveTo(w / 2, h / 2);
+      g.lineTo(Math.random() * w, Math.random() * h);
+      g.stroke();
+    }
+  }
+
+  /* =========================================================================
+   *  6:00 AM GOLDEN SUNRISE VICTORY BACKDROP
+   * ========================================================================= */
+  function drawWinBackdrop(g, w, h) {
+    winAnimTimer += 0.016;
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#1e293b');
+    grad.addColorStop(0.55, '#78350f');
+    grad.addColorStop(1, '#f59e0b');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+
+    // Sunbeams shining through overhead louvers
+    g.fillStyle = 'rgba(254, 240, 138, 0.12)';
+    for (let i = 0; i < 5; i++) {
+      const bx = (w * (i + 0.3)) / 5;
+      g.beginPath();
+      g.moveTo(bx, 0); g.lineTo(bx + 70, 0);
+      g.lineTo(bx - 120, h); g.lineTo(bx - 210, h);
+      g.closePath(); g.fill();
+    }
+  }
+
+  /* =========================================================================
+   *  MAIN RAF LOOP
+   * ========================================================================= */
+  function renderFrame() {
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    if (mode === 'menu') {
+      drawTitleScene(ctx, viewW, viewH);
+    } else if (mode === 'jumpscare') {
+      drawJumpscare(ctx, viewW, viewH);
+    } else if (mode === 'win') {
+      drawWinBackdrop(ctx, viewW, viewH);
+    } else {
+      if (camOpen && mode === 'playing') {
+        drawCameraView(ctx, viewW, viewH);
+      } else {
+        drawOffice(ctx, viewW, viewH);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    updateSimulation(dt);
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+
+  // Initial ambient render loop start
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
