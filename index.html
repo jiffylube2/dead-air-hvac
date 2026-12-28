@@ -783,9 +783,18 @@
     letter-spacing: 0.06em;
     color: #eef6f1;
     text-shadow:
-      0 0 28px rgba(56, 189, 248, 0.32),
+      0 0 28px rgba(56, 189, 248, 0.36),
+      0 0 12px rgba(239, 68, 68, 0.18),
       0 6px 0 rgba(14, 24, 30, 0.95),
-      0 14px 36px rgba(0, 0, 0, 0.85);
+      0 14px 36px rgba(0, 0, 0, 0.9);
+    animation: titleFlicker 4.5s infinite;
+  }
+
+  @keyframes titleFlicker {
+    0%, 19%, 21%, 63%, 65%, 94%, 96%, 100% { opacity: 1; transform: translateX(0); }
+    20% { opacity: 0.55; transform: translateX(-2px); }
+    64% { opacity: 0.38; transform: translateX(2px); }
+    95% { opacity: 0.62; }
   }
 
   .subtitle {
@@ -1666,12 +1675,232 @@
       osc.stop(now + 0.22);
     }
 
+    // ---- Eerie Horror Soundtrack & Dynamic Tension Engine ----
+    let musicTimer = null;
+    let tensionLevel = 0; // 0 (calm dread) -> 1 (imminent terror)
+    let musicActive = false;
+    let inMenuMusic = true;
+    let tritoneGain = null;
+    let tritoneOsc1 = null;
+    let tritoneOsc2 = null;
+    let shimmerGain = null;
+    let shimmerOsc = null;
+    let nextNoteIn = 1.2;
+    let nextGroanIn = 4.5;
+    let nextBeatIn = 1.1;
+    let lastStingTime = 0;
+
+    // Phrygian / diminished haunted scale (audible on iPhone speakers)
+    const HAUNT_NOTES = [220.0, 233.08, 261.63, 277.18, 311.13, 329.63, 349.23, 440.0, 466.16];
+
+    function initMusicNodes() {
+      if (!ctx || tritoneGain) return;
+      // Dissonant minor-second / tritone bowed-metal pad
+      tritoneGain = ctx.createGain();
+      tritoneGain.gain.value = 0.0;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 240;
+      bp.Q.value = 2.2;
+      tritoneOsc1 = ctx.createOscillator();
+      tritoneOsc1.type = 'sawtooth';
+      tritoneOsc1.frequency.value = 110; // A2
+      tritoneOsc2 = ctx.createOscillator();
+      tritoneOsc2.type = 'sawtooth';
+      tritoneOsc2.frequency.value = 116.54; // Bb2 (unsettling minor-second beat!)
+      const tri3 = ctx.createOscillator();
+      tri3.type = 'triangle';
+      tri3.frequency.value = 155.56; // Eb3 (tritone!)
+      tritoneOsc1.connect(bp);
+      tritoneOsc2.connect(bp);
+      tri3.connect(bp);
+      bp.connect(tritoneGain);
+      tritoneGain.connect(master);
+      tritoneOsc1.start(0);
+      tritoneOsc2.start(0);
+      tri3.start(0);
+
+      // High eerie bowed-string tension shimmer
+      shimmerGain = ctx.createGain();
+      shimmerGain.gain.value = 0.0;
+      const sbp = ctx.createBiquadFilter();
+      sbp.type = 'bandpass';
+      sbp.frequency.value = 980;
+      sbp.Q.value = 5.0;
+      shimmerOsc = ctx.createOscillator();
+      shimmerOsc.type = 'sawtooth';
+      shimmerOsc.frequency.value = 659.25;
+      shimmerOsc.connect(sbp);
+      sbp.connect(shimmerGain);
+      shimmerGain.connect(master);
+      shimmerOsc.start(0);
+    }
+
+    function playHauntNote(freq, vol, pan) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const echoes = [
+        { delay: 0, gain: vol, detune: (Math.random() - 0.5) * 18 },
+        { delay: 0.38, gain: vol * 0.42, detune: -28 },
+        { delay: 0.78, gain: vol * 0.18, detune: -44 }
+      ];
+      echoes.forEach(ec => {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'sine';
+        const t0 = now + ec.delay;
+        osc.frequency.setValueAtTime(freq, t0);
+        // Subtle dying-tape pitch sag
+        osc.frequency.linearRampToValueAtTime(freq * 0.986, t0 + 1.4);
+        osc.detune.value = ec.detune;
+        osc2.frequency.setValueAtTime(freq * 2.008, t0);
+        osc2.detune.value = ec.detune + 9;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(ec.gain, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.55);
+        osc.connect(g);
+        osc2.connect(g);
+        connectPanned(g, pan);
+        osc.start(t0);
+        osc2.start(t0);
+        osc.stop(t0 + 1.6);
+        osc2.stop(t0 + 1.6);
+      });
+    }
+
+    function playMetalGroan() {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      const pan = (Math.random() * 1.4) - 0.7;
+      const f0 = 140 + Math.random() * 90;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f0 * (Math.random() > 0.5 ? 0.62 : 1.38), now + 2.1);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(f0 * 2.1, now);
+      bp.frequency.exponentialRampToValueAtTime(f0 * 1.4, now + 2.1);
+      bp.Q.value = 6.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11 + tensionLevel * 0.09, now + 0.65);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 2.25);
+      osc.connect(bp);
+      bp.connect(g);
+      connectPanned(g, pan);
+      osc.start(now);
+      osc.stop(now + 2.3);
+    }
+
+    function playHeartbeat(strength) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      [0, 0.22].forEach((offset, idx) => {
+        const t0 = now + offset;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 115 : 96, t0);
+        osc.frequency.exponentialRampToValueAtTime(48, t0 + 0.14);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(strength * (idx === 0 ? 0.48 : 0.34), t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 0.2);
+      });
+    }
+
+    function doorStinger(pan = 0) {
+      if (!ensureRunning() || muted) return;
+      const now = ctx.currentTime;
+      if (now - lastStingTime < 2.2) return;
+      lastStingTime = now;
+      // Classic FNaF hallway-reveal dissonant brass/string stab!
+      [146.83, 155.56, 293.66, 311.13, 622.25].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx < 3 ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.94, now + 0.9);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1600, now);
+        lp.frequency.exponentialRampToValueAtTime(360, now + 0.85);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(idx < 2 ? 0.22 : 0.12, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+        osc.connect(lp);
+        lp.connect(g);
+        connectPanned(g, pan);
+        osc.start(now);
+        osc.stop(now + 1.0);
+      });
+      playNoiseBurst(0.35, 1100, 1.4, 0.34, pan, 'bandpass', 280);
+    }
+
+    function startMusicLoop() {
+      if (musicTimer) return;
+      musicTimer = setInterval(() => {
+        if (!ctx || muted || !musicActive || ctx.state !== 'running') return;
+        initMusicNodes();
+        const now = ctx.currentTime;
+        const basePad = inMenuMusic ? 0.11 : (0.09 + tensionLevel * 0.16);
+        tritoneGain.gain.setTargetAtTime(basePad, now, 0.35);
+        tritoneOsc1.frequency.setTargetAtTime(110 + Math.sin(now * 0.23) * 1.4, now, 0.3);
+        tritoneOsc2.frequency.setTargetAtTime(116.54 + Math.cos(now * 0.31) * 1.8, now, 0.3);
+
+        const shimVol = inMenuMusic ? 0.035 : Math.max(0, (tensionLevel - 0.18) * 0.12);
+        shimmerGain.gain.setTargetAtTime(shimVol, now, 0.35);
+        shimmerOsc.frequency.setTargetAtTime(659.25 + Math.sin(now * 0.45) * 12, now, 0.4);
+
+        const tick = 0.25;
+        nextNoteIn -= tick;
+        if (nextNoteIn <= 0) {
+          const note = HAUNT_NOTES[Math.floor(Math.random() * HAUNT_NOTES.length)];
+          const oct = Math.random() > 0.62 ? 2 : 1;
+          playHauntNote(note * oct, inMenuMusic ? 0.11 : (0.08 + tensionLevel * 0.07), (Math.random() - 0.5) * 1.1);
+          nextNoteIn = inMenuMusic ? (2.1 + Math.random() * 2.4) : Math.max(1.1, (3.6 - tensionLevel * 1.9) + Math.random() * 2.2);
+        }
+
+        nextGroanIn -= tick;
+        if (nextGroanIn <= 0) {
+          playMetalGroan();
+          nextGroanIn = inMenuMusic ? (6.5 + Math.random() * 4.5) : Math.max(3.8, (9.5 - tensionLevel * 4.2) + Math.random() * 3.5);
+        }
+
+        if (!inMenuMusic && tensionLevel > 0.22) {
+          nextBeatIn -= tick;
+          if (nextBeatIn <= 0) {
+            playHeartbeat(Math.min(1, (tensionLevel - 0.15) * 1.15));
+            nextBeatIn = Math.max(0.58, 1.38 - tensionLevel * 0.72);
+          }
+        }
+      }, 250);
+    }
+
+    function setTension(level, menuFlag = false, active = true) {
+      tensionLevel = Math.max(0, Math.min(1, level));
+      inMenuMusic = menuFlag;
+      musicActive = active;
+      if (active) startMusicLoop();
+      if (!active && tritoneGain && shimmerGain && ctx) {
+        tritoneGain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+        shimmerGain.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+      }
+    }
+
     // Unlock globally on ANY first gesture (iOS Safari / WKWebView friendly)
     ['touchstart', 'touchend', 'pointerdown', 'click'].forEach(ev => {
       document.addEventListener(ev, () => {
         if (!ctx || ctx.state === 'suspended' || ctx.state === 'interrupted') {
           unlock();
         }
+        startMusicLoop();
       }, { passive: true, capture: true });
     });
 
@@ -1687,7 +1916,8 @@
       unlock, setMuted, isMuted, setAmbience, startupChime,
       doorSlam, lightClick, camToggle, camSwitch,
       ductClang, coilScrape, ventPurge, tempBeep,
-      powerDown, musicBoxNote, hourChime, winChime, jumpscare, testBeep
+      powerDown, musicBoxNote, hourChime, winChime, jumpscare, testBeep,
+      doorStinger, setTension
     };
   })();
 
@@ -1956,6 +2186,7 @@
     syncHUD();
     Sound.startupChime();
     Sound.setAmbience(0.45, 0.0, 1.0, true);
+    Sound.setTension(0.18, false, true);
   }
 
   function returnToMenu() {
@@ -1971,6 +2202,7 @@
     defrostBtn.classList.add('hidden');
     showOnlyOverlay(menuOverlayEl);
     Sound.setAmbience(0.28, 0.0, 0.9, true);
+    Sound.setTension(0.32, true, true);
     buildNightStrip();
   }
 
@@ -1995,6 +2227,7 @@
     defrostBtn.classList.add('hidden');
     Sound.powerDown();
     Sound.setAmbience(0.0, 0.0, 0.6);
+    Sound.setTension(0, false, false);
     vibrate([90, 60, 120]);
   }
 
@@ -2015,6 +2248,7 @@
     dispatchNoteEl.classList.add('hidden');
     defrostBtn.classList.add('hidden');
     Sound.setAmbience(0, 0, 1);
+    Sound.setTension(0, false, false);
     Sound.jumpscare(who);
     vibrate([120, 40, 220, 40, 320]);
   }
@@ -2032,6 +2266,7 @@
     dispatchNoteEl.classList.add('hidden');
     defrostBtn.classList.add('hidden');
     Sound.setAmbience(0.02, 0, 1);
+    Sound.setTension(0, false, false);
     Sound.winChime();
     vibrate([60, 50, 60, 50, 140]);
 
@@ -2093,7 +2328,13 @@
     if (leftLight) rightLight = false;
     Sound.lightClick(leftLight);
     if (leftLight && targetPan > 0.38) targetPan = 0.08;
-    vibrate(8);
+    if (leftLight && ai && ai.chillerPos === 3) {
+      Sound.doorStinger(-0.78);
+      shakeAmp = Math.max(shakeAmp, 7);
+      vibrate([30, 20, 40]);
+    } else {
+      vibrate(8);
+    }
     syncHUD();
   }
 
@@ -2104,7 +2345,13 @@
     if (rightLight) leftLight = false;
     Sound.lightClick(rightLight);
     if (rightLight && targetPan < 0.62) targetPan = 0.92;
-    vibrate(8);
+    if (rightLight && ai && ai.furnacePos === 3) {
+      Sound.doorStinger(0.78);
+      shakeAmp = Math.max(shakeAmp, 7);
+      vibrate([30, 20, 40]);
+    } else {
+      vibrate(8);
+    }
     syncHUD();
   }
 
@@ -2203,12 +2450,14 @@
     if (mode !== 'playing') return;
     mode = 'paused';
     Sound.setAmbience(0, 0, 1);
+    Sound.setTension(0, false, false);
     showOnlyOverlay(pauseOverlayEl);
   });
   resumeBtn.addEventListener('click', () => {
     if (mode !== 'paused') return;
     Sound.unlock();
     mode = 'playing';
+    Sound.setTension(0.2, false, true);
     showOnlyOverlay(null);
   });
   pauseMenuBtn.addEventListener('click', returnToMenu);
@@ -2464,6 +2713,20 @@
     const buzzVol = (leftLight || rightLight) ? 0.085 : 0.0;
     Sound.setAmbience(camOpen ? 0.56 : 0.44, buzzVol, 0.85 + (power / 100) * 0.22);
 
+    // Dynamic horror score tension (heartbeat + dissonant shimmer intensify as threats close in!)
+    let tScore = 0.08 + (currentNight - 1) * 0.05 + (1 - power / 100) * 0.3;
+    if (ai) {
+      if (ai.chillerPos === 2 || ai.furnacePos === 2) tScore += 0.16;
+      if (ai.chillerPos === 3) tScore += 0.34;
+      if (ai.furnacePos === 3) tScore += 0.34;
+      if (ai.coilStage >= 3) tScore += 0.2;
+      if (ai.coilStage === 4) tScore += 0.38;
+      if (ai.freonCharge >= 60) tScore += 0.22;
+      if (ai.freonInvading) tScore += 0.35;
+    }
+    if (tempF >= 86) tScore += 0.2;
+    Sound.setTension(Math.min(1, tScore), false, true);
+
     if (power <= 0) {
       triggerBlackout();
       return;
@@ -2648,98 +2911,242 @@
     g.save();
     g.translate(cx, cy);
     g.scale(scale, scale);
-    const twitch = Math.sin(t * 23) * (Math.sin(t * 3.1) > 0.85 ? 5 : 0.8);
-    const bob = Math.sin(t * 2.7) * 5;
-    g.translate(twitch, bob);
 
-    // Cold vapor aura
-    const aura = g.createRadialGradient(0, -10, 12, 0, -10, 125);
-    aura.addColorStop(0, `rgba(56, 189, 248, ${0.22 * light})`);
-    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    // Unnatural broken-servo micro-twitch + slow labored heave
+    const snap = Math.sin(t * 2.3) > 0.88 || Math.cos(t * 5.7) > 0.94;
+    const twitchX = pose === 'scare' ? (Math.random() - 0.5) * 14 : (snap ? (Math.random() - 0.5) * 10 : Math.sin(t * 17) * 0.7);
+    const twitchY = snap ? (Math.random() - 0.5) * 5 : Math.sin(t * 2.2) * 5;
+    g.translate(twitchX, twitchY);
+
+    // Cold corpse-blue vapor halo
+    const aura = g.createRadialGradient(0, -18, 8, 0, -18, 145);
+    aura.addColorStop(0, `rgba(125, 211, 252, ${0.26 * light})`);
+    aura.addColorStop(0.55, `rgba(8, 47, 73, ${0.22 * light})`);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = aura;
-    g.beginPath(); g.arc(0, -10, 125, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(0, -18, 145, 0, Math.PI * 2); g.fill();
 
-    // Corroded condenser torso
-    g.fillStyle = '#1b2a33';
-    g.strokeStyle = '#3e5d6e';
+    // Hunched looming shoulder pipes & corroded galvanized duct arms
+    g.fillStyle = '#090e13';
+    g.strokeStyle = '#243a47';
     g.lineWidth = 3;
     g.beginPath();
-    g.roundRect(-62, -10, 124, 155, 10);
+    g.moveTo(-78, -24); g.lineTo(-104, 18); g.lineTo(-94, 146); g.lineTo(-62, 140); g.closePath();
+    g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(78, -24); g.lineTo(104, 18); g.lineTo(94, 146); g.lineTo(62, 140); g.closePath();
     g.fill(); g.stroke();
 
-    // Exposed copper cooling coil ribcage
+    // Gnarled razor sheet-metal claw fingers creeping inward
+    g.strokeStyle = '#7dd3fc';
+    g.lineWidth = 3;
+    [-92, 92].forEach((ax, si) => {
+      const dir = si === 0 ? 1 : -1;
+      for (let f = -1; f <= 1; f++) {
+        g.beginPath();
+        g.moveTo(ax, 134);
+        g.quadraticCurveTo(ax + dir * (12 + f * 6), 156, ax + dir * (22 + f * 8) + Math.sin(t * 4 + f) * 3, 174 + Math.abs(f) * 6);
+        g.stroke();
+      }
+    });
+
+    // Rusted condenser torso with deep hollow rib cavity
+    const bodyGrad = g.createLinearGradient(-64, -20, 64, 150);
+    bodyGrad.addColorStop(0, '#0a1218');
+    bodyGrad.addColorStop(0.5, '#192a34');
+    bodyGrad.addColorStop(1, '#070c10');
+    g.fillStyle = bodyGrad;
+    g.strokeStyle = '#335061';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(-66, -18); g.lineTo(66, -18); g.lineTo(54, 150); g.lineTo(-54, 150);
+    g.closePath();
+    g.fill(); g.stroke();
+
+    // Hollow black chest grate revealing pulsing frozen ribs
+    g.fillStyle = '#020406';
+    g.fillRect(-46, 12, 92, 102);
     for (let i = 0; i < 6; i++) {
-      const y = 18 + i * 19;
-      g.strokeStyle = i % 2 === 0 ? '#7c5339' : '#4a7a78';
-      g.lineWidth = 6;
+      const y = 20 + i * 16;
+      g.strokeStyle = i % 2 === 0 ? '#5c3f31' : '#3d7073';
+      g.lineWidth = 5;
       g.beginPath();
-      g.moveTo(-46, y);
-      g.bezierCurveTo(-18, y + Math.sin(t * 4 + i) * 3, 18, y - Math.sin(t * 4 + i) * 3, 46, y);
+      g.moveTo(-44, y);
+      g.quadraticCurveTo(0, y + (i % 2 ? 6 : -6) + Math.sin(t * 3.5 + i) * 2.5, 44, y);
       g.stroke();
     }
 
-    // Shoulders / duct arms
-    g.fillStyle = '#142027';
-    g.fillRect(-92, 0, 32, 118);
-    g.fillRect(60, 0, 32, 118);
+    // Twisted neck cables
+    g.strokeStyle = '#1e2c35';
+    g.lineWidth = 6;
+    for (let nx = -22; nx <= 22; nx += 11) {
+      g.beginPath();
+      g.moveTo(nx, -22);
+      g.quadraticCurveTo(nx + Math.sin(t * 3 + nx) * 5, -6, nx * 1.1, 14);
+      g.stroke();
+    }
 
-    // Head: heavy bolted air-handler box
-    const headTilt = pose === 'door' ? -0.11 : Math.sin(t * 1.9) * 0.04;
+    // Skull: sharp corroded steel air-handler head with unsettling tilt
+    const headTilt = pose === 'scare'
+      ? Math.sin(t * 34) * 0.14
+      : (pose === 'door' ? -0.17 + (snap ? 0.16 : 0) : Math.sin(t * 1.6) * 0.05);
     g.save();
-    g.translate(0, -28);
+    g.translate(0, -34);
     g.rotate(headTilt);
-    g.fillStyle = '#20323c';
-    g.strokeStyle = '#7dd3fc';
-    g.lineWidth = 2;
+
+    // Asymmetric gaunt metallic skull plate
+    const skullGrad = g.createLinearGradient(0, -86, 0, 26);
+    skullGrad.addColorStop(0, '#0f1b24');
+    skullGrad.addColorStop(0.55, '#1e303b');
+    skullGrad.addColorStop(1, '#080e13');
+    g.fillStyle = skullGrad;
+    g.strokeStyle = '#6098b5';
+    g.lineWidth = 2.5;
     g.beginPath();
-    g.roundRect(-52, -74, 104, 88, 9);
+    g.moveTo(-54, -76);
+    g.lineTo(-10, -86);
+    g.lineTo(54, -72);
+    g.lineTo(58, -14);
+    g.lineTo(44, 18);
+    g.lineTo(-44, 18);
+    g.lineTo(-58, -18);
+    g.closePath();
     g.fill(); g.stroke();
 
-    // Twin spinning fan-blade eyes glowing icy cyan
-    [-24, 24].forEach((ex, i) => {
+    // Jagged cracked frost fractures creeping across forehead
+    g.strokeStyle = `rgba(186, 230, 253, ${0.42 * light})`;
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(-12, -84); g.lineTo(-4, -62); g.lineTo(-18, -48);
+    g.moveTo(-4, -62); g.lineTo(14, -56); g.lineTo(28, -44);
+    g.moveTo(48, -68); g.lineTo(36, -48);
+    g.stroke();
+
+    // Corner rusted rivets
+    g.fillStyle = '#475569';
+    [[-46, -68], [46, -64], [-48, -8], [48, -8]].forEach(([rx, ry]) => {
+      g.beginPath(); g.arc(rx, ry, 3, 0, Math.PI * 2); g.fill();
+    });
+
+    // ---- NIGHTMARE EYE SOCKETS (deep shadowed hollows + darting pinpoint pupils!) ----
+    const dartX = (snap || pose === 'scare') ? (Math.sin(t * 47) * 4) : Math.sin(t * 1.1) * 2.5;
+    const dartY = snap ? (Math.cos(t * 53) * 3) : Math.cos(t * 0.9) * 1.5;
+
+    [-25, 25].forEach((ex, i) => {
       g.save();
       g.translate(ex, -34);
-      const eyGrad = g.createRadialGradient(0, 0, 2, 0, 0, 22);
-      eyGrad.addColorStop(0, '#e0f2fe');
-      eyGrad.addColorStop(0.5, '#38bdf8');
-      eyGrad.addColorStop(1, '#082f49');
+
+      // Deep pitch-black sunken socket cavity
+      g.fillStyle = '#010305';
+      g.beginPath();
+      g.ellipse(0, 0, 21, i === 0 ? 18 : 16, i === 0 ? 0.14 : -0.14, 0, Math.PI * 2);
+      g.fill();
+
+      // Ghostly frozen iris glow rim
+      const irisR = (pose === 'scare' || (snap && i === 0)) ? 13.5 : 11.5;
+      const eyGrad = g.createRadialGradient(0, 0, 1, 0, 0, irisR + 6);
+      eyGrad.addColorStop(0, '#04131c');
+      eyGrad.addColorStop(0.55, '#38bdf8');
+      eyGrad.addColorStop(0.85, '#0369a1');
+      eyGrad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = eyGrad;
-      g.beginPath(); g.arc(0, 0, 17, 0, Math.PI * 2); g.fill();
-      g.rotate(t * (pose === 'scare' ? 28 : 9) * (i === 0 ? 1 : -1));
-      g.strokeStyle = '#07131a';
-      g.lineWidth = 4;
-      for (let b = 0; b < 3; b++) {
-        g.rotate((Math.PI * 2) / 3);
-        g.beginPath(); g.moveTo(0, 0); g.lineTo(15, 0); g.stroke();
+      g.beginPath(); g.arc(0, 0, irisR + 5, 0, Math.PI * 2); g.fill();
+
+      // Sharp spinning razor fan-blade iris ring
+      g.save();
+      g.rotate(t * (pose === 'scare' ? 32 : (snap ? 22 : 11)) * (i === 0 ? 1 : -1));
+      g.fillStyle = '#02060a';
+      for (let b = 0; b < 4; b++) {
+        g.rotate(Math.PI / 2);
+        g.beginPath();
+        g.moveTo(2, -1.5);
+        g.lineTo(irisR + 3, -4);
+        g.lineTo(irisR + 2, 2.5);
+        g.closePath();
+        g.fill();
       }
+      g.restore();
+
+      // Blood-curdling tiny pinpoint unblinking white pupil staring dead at you
+      const blink = Math.sin(t * 9.3 + i * 2) > 0.96 && pose !== 'scare';
+      if (!blink) {
+        g.fillStyle = '#ffffff';
+        g.shadowColor = '#bae6fd';
+        g.shadowBlur = 12;
+        g.beginPath();
+        g.arc(dartX + (i === 1 && snap ? 2 : 0), dartY, pose === 'scare' ? 2.6 : 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.shadowBlur = 0;
+      }
+
+      // Black oily condensate tears dripping from lower eye socket
+      g.fillStyle = 'rgba(2, 6, 12, 0.85)';
+      g.beginPath();
+      g.moveTo(-6, 12); g.lineTo(6, 12); g.lineTo(3, 36 + Math.sin(t * 4 + i) * 5); g.lineTo(-4, 28);
+      g.closePath();
+      g.fill();
+      g.fillStyle = `rgba(125, 211, 252, ${0.5 * light})`;
+      g.fillRect(-1, 14, 2, 24 + Math.cos(t * 3.5 + i) * 6);
+
       g.restore();
     });
 
-    // Hinged louver jaw with icicle teeth
-    const jawOpen = pose === 'scare' ? 28 + Math.sin(t * 50) * 10 : pose === 'door' ? 12 + Math.sin(t * 6) * 4 : 5;
-    g.fillStyle = '#050b0f';
-    g.fillRect(-38, -2, 76, 14 + jawOpen);
-    g.fillStyle = '#bae6fd';
-    for (let i = -30; i <= 30; i += 12) {
+    // Heavy predatory iron brow plates sloping sharply inward (intense glare!)
+    g.fillStyle = '#0a131a';
+    g.strokeStyle = '#3c6075';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-54, -56); g.lineTo(-2, -39); g.lineTo(-4, -52); g.lineTo(-54, -68); g.closePath();
+    g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(54, -56); g.lineTo(2, -39); g.lineTo(4, -52); g.lineTo(54, -68); g.closePath();
+    g.fill(); g.stroke();
+
+    // Jagged hinged louver jaw ripping wide open with DOUBLE-ROW icicle fangs
+    const jawOpen = pose === 'scare'
+      ? 36 + Math.abs(Math.sin(t * 52)) * 16
+      : pose === 'door'
+        ? 18 + Math.sin(t * 5.2) * 5 + (snap ? 12 : 0)
+        : 8 + Math.sin(t * 2.5) * 3;
+    g.fillStyle = '#010305';
+    g.beginPath();
+    g.moveTo(-40, -6); g.lineTo(40, -6); g.lineTo(34, 14 + jawOpen); g.lineTo(-34, 14 + jawOpen);
+    g.closePath();
+    g.fill();
+
+    // Dim eerie glowing throat vents deep inside mouth
+    const throatGrad = g.createRadialGradient(0, 6 + jawOpen * 0.45, 2, 0, 6 + jawOpen * 0.45, 28);
+    throatGrad.addColorStop(0, `rgba(56, 189, 248, ${0.42 * light})`);
+    throatGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = throatGrad;
+    g.fillRect(-36, -4, 72, 16 + jawOpen);
+
+    // Crooked uneven razor icicle teeth (top & bottom + inner fangs!)
+    for (let i = -32; i <= 32; i += 10) {
+      const topLen = 11 + ((Math.abs(i * 7) % 9));
+      const botLen = 9 + ((Math.abs(i * 5) % 8));
+      g.fillStyle = Math.abs(i) === 12 ? '#e0f2fe' : '#93c5fd';
       g.beginPath();
-      g.moveTo(i - 5, -2);
-      g.lineTo(i + 5, -2);
-      g.lineTo(i, 9 + jawOpen * 0.45);
-      g.closePath();
-      g.fill();
+      g.moveTo(i - 4, -6); g.lineTo(i + 4, -6); g.lineTo(i + (i < 0 ? 1 : -1), -6 + topLen + jawOpen * 0.16);
+      g.closePath(); g.fill();
+      g.fillStyle = '#bae6fd';
       g.beginPath();
-      g.moveTo(i - 4, 12 + jawOpen);
-      g.lineTo(i + 4, 12 + jawOpen);
-      g.lineTo(i, 4 + jawOpen * 0.55);
-      g.closePath();
-      g.fill();
+      g.moveTo(i - 3.5, 14 + jawOpen); g.lineTo(i + 3.5, 14 + jawOpen); g.lineTo(i, 14 + jawOpen - botLen - jawOpen * 0.14);
+      g.closePath(); g.fill();
+    }
+
+    // Exhaling cold breath plume leaking out of jaw
+    if (pose !== 'idle') {
+      g.fillStyle = `rgba(186, 230, 253, ${0.14 * light})`;
+      const puff = (t * 28) % 28;
+      g.beginPath(); g.ellipse(Math.sin(t * 2) * 8, 12 + jawOpen + puff * 0.5, 22 + puff * 0.7, 9 + puff * 0.25, 0, 0, Math.PI * 2); g.fill();
     }
     g.restore();
 
-    // Frost drips off chin
-    g.fillStyle = `rgba(186, 230, 253, ${0.55 * light})`;
-    g.fillRect(-35, 16, 4, 18 + Math.sin(t * 5) * 4);
-    g.fillRect(28, 12, 3, 24 + Math.cos(t * 4) * 5);
+    // Long frozen stalactite drips off chin
+    g.fillStyle = `rgba(186, 230, 253, ${0.58 * light})`;
+    g.fillRect(-30, 12, 3, 24 + Math.sin(t * 4.5) * 5);
+    g.fillRect(24, 10, 3, 30 + Math.cos(t * 3.8) * 6);
     g.restore();
   }
 
@@ -2747,99 +3154,204 @@
     g.save();
     g.translate(cx, cy);
     g.scale(scale, scale);
-    const pulse = 0.72 + Math.sin(t * 9.5) * 0.28;
-    const twitch = Math.cos(t * 19) * (Math.sin(t * 2.4) > 0.8 ? 4 : 0.8);
-    g.translate(twitch, Math.sin(t * 3.1) * 4);
 
-    // Ember glow
-    const glow = g.createRadialGradient(0, -10, 12, 0, -10, 145);
-    glow.addColorStop(0, `rgba(249, 115, 22, ${0.38 * pulse * light})`);
-    glow.addColorStop(0.55, `rgba(185, 28, 28, ${0.18 * pulse * light})`);
+    const pulse = 0.68 + Math.sin(t * 10.5) * 0.32;
+    const snap = Math.cos(t * 2.1) > 0.87 || Math.sin(t * 6.3) > 0.94;
+    const twitchX = pose === 'scare' ? (Math.random() - 0.5) * 14 : (snap ? (Math.random() - 0.5) * 9 : Math.cos(t * 19) * 0.7);
+    g.translate(twitchX, Math.sin(t * 2.8) * 4.5);
+
+    // Hellish furnace ember rim halo
+    const glow = g.createRadialGradient(0, -18, 10, 0, -18, 165);
+    glow.addColorStop(0, `rgba(249, 115, 22, ${0.42 * pulse * light})`);
+    glow.addColorStop(0.45, `rgba(153, 27, 27, ${0.26 * pulse * light})`);
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = glow;
-    g.beginPath(); g.arc(0, -10, 145, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(0, -18, 165, 0, Math.PI * 2); g.fill();
 
-    // Cast-iron boiler torso
-    g.fillStyle = '#1d1412';
-    g.strokeStyle = '#573324';
-    g.lineWidth = 4;
-    g.beginPath();
-    g.roundRect(-68, -12, 136, 160, 22);
-    g.fill(); g.stroke();
-
-    // Roaring chest firebox grate
-    g.fillStyle = '#090403';
-    g.fillRect(-44, 16, 88, 66);
-    const fg = g.createLinearGradient(0, 82, 0, 16);
-    fg.addColorStop(0, '#fef08a');
-    fg.addColorStop(0.4, '#f97316');
-    fg.addColorStop(1, '#7f1d1d');
-    g.fillStyle = fg;
-    g.globalAlpha = pulse;
-    g.fillRect(-42, 22, 84, 58);
-    g.globalAlpha = 1;
-    // Grate bars
-    g.fillStyle = '#1b110f';
-    for (let x = -34; x <= 34; x += 17) {
-      g.fillRect(x - 3, 14, 6, 70);
-    }
-
-    // Corrugated flue arms
-    g.strokeStyle = '#2d201c';
-    g.lineWidth = 24;
+    // Heavy scorched corrugated flue arms with claw tongs
+    g.strokeStyle = '#140c0a';
+    g.lineWidth = 26;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(-66, 8); g.lineTo(-98, 72 + Math.sin(t * 3) * 8);
-    g.moveTo(66, 8); g.lineTo(98, 72 + Math.cos(t * 3) * 8);
+    g.moveTo(-64, 0); g.lineTo(-102, 74 + Math.sin(t * 2.8) * 9);
+    g.moveTo(64, 0); g.lineTo(102, 74 + Math.cos(t * 2.8) * 9);
     g.stroke();
-
-    // Furnace helmet head
-    g.save();
-    g.translate(0, -34);
-    g.rotate(pose === 'door' ? 0.1 : Math.sin(t * 2.1) * 0.05);
-    g.fillStyle = '#261a16';
-    g.strokeStyle = '#9a3412';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.roundRect(-54, -76, 108, 92, 16);
-    g.fill(); g.stroke();
-
-    // Smoke stack horns
-    g.fillStyle = '#1a110f';
-    g.fillRect(-46, -104, 18, 32);
-    g.fillRect(28, -104, 18, 32);
-
-    // Pilot-light eyes
-    [-22, 22].forEach(ex => {
-      const eg = g.createRadialGradient(ex, -36, 1, ex, -36, 18);
-      eg.addColorStop(0, '#fef9c3');
-      eg.addColorStop(0.5, '#f97316');
-      eg.addColorStop(1, 'rgba(124,45,18,0)');
-      g.fillStyle = eg;
-      g.beginPath(); g.arc(ex, -36, 17 * (0.9 + pulse * 0.15), 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff';
-      g.beginPath(); g.arc(ex, -36, 4.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#7c2d12';
+    g.lineWidth = 4;
+    [-102, 102].forEach((ax, si) => {
+      const dir = si === 0 ? 1 : -1;
+      for (let f = -1; f <= 1; f++) {
+        g.beginPath();
+        g.moveTo(ax, 78);
+        g.lineTo(ax + dir * (16 + f * 6), 114 + Math.abs(f) * 8);
+        g.stroke();
+      }
     });
 
-    // Cracked furnace grate jaw
-    const open = pose === 'scare' ? 30 + Math.sin(t * 48) * 12 : pose === 'door' ? 14 : 6;
-    g.fillStyle = '#f97316';
+    // Blackened cast-iron boiler torso
+    const torsoGrad = g.createLinearGradient(0, -24, 0, 152);
+    torsoGrad.addColorStop(0, '#1e110e');
+    torsoGrad.addColorStop(0.5, '#120a08');
+    torsoGrad.addColorStop(1, '#060303');
+    g.fillStyle = torsoGrad;
+    g.strokeStyle = '#6b2914';
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.roundRect(-72, -16, 144, 166, 20);
+    g.fill(); g.stroke();
+
+    // Roaring cracked furnace chest cavity
+    g.fillStyle = '#050201';
+    g.fillRect(-48, 14, 96, 74);
+    const fg = g.createLinearGradient(0, 88, 0, 14);
+    fg.addColorStop(0, '#fef08a');
+    fg.addColorStop(0.35, '#f97316');
+    fg.addColorStop(0.8, '#991b1b');
+    fg.addColorStop(1, '#1c0505');
+    g.fillStyle = fg;
     g.globalAlpha = pulse;
-    g.fillRect(-36, -6, 72, 12 + open);
+    g.fillRect(-46, 18, 92, 66);
     g.globalAlpha = 1;
-    g.fillStyle = '#140b09';
-    for (let x = -30; x <= 30; x += 12) {
-      g.fillRect(x - 2.5, -8, 5, 16 + open);
+    // Jagged furnace rib bars
+    g.fillStyle = '#120907';
+    for (let x = -36; x <= 36; x += 18) {
+      g.fillRect(x - 3.5, 12, 7, 78);
+    }
+
+    // ---- NIGHTMARE FURNACE SKULL HEAD ----
+    const headTilt = pose === 'scare'
+      ? Math.cos(t * 36) * 0.14
+      : (pose === 'door' ? 0.16 - (snap ? 0.18 : 0) : Math.sin(t * 1.9) * 0.05);
+    g.save();
+    g.translate(0, -38);
+    g.rotate(headTilt);
+
+    // Twisted horn-like angled exhaust smokestacks spewing dark soot
+    g.fillStyle = '#0e0807';
+    g.strokeStyle = '#7c2d12';
+    g.lineWidth = 2;
+    g.save(); g.translate(-40, -76); g.rotate(-0.24); g.fillRect(-10, -40, 20, 44); g.strokeRect(-10, -40, 20, 44); g.restore();
+    g.save(); g.translate(40, -76); g.rotate(0.24); g.fillRect(-10, -40, 20, 44); g.strokeRect(-10, -40, 20, 44); g.restore();
+
+    // Jagged scorched furnace-door helmet
+    const headGrad = g.createLinearGradient(0, -82, 0, 24);
+    headGrad.addColorStop(0, '#140b09');
+    headGrad.addColorStop(0.5, '#2b1611');
+    headGrad.addColorStop(1, '#090403');
+    g.fillStyle = headGrad;
+    g.strokeStyle = '#b45309';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(-54, -76);
+    g.lineTo(0, -86);
+    g.lineTo(54, -76);
+    g.lineTo(60, -16);
+    g.lineTo(44, 22);
+    g.lineTo(-44, 22);
+    g.lineTo(-60, -16);
+    g.closePath();
+    g.fill(); g.stroke();
+
+    // Vertical riveted skull seam + molten glowing cracks leaking fire!
+    g.strokeStyle = '#080302';
+    g.lineWidth = 4;
+    g.beginPath(); g.moveTo(0, -85); g.lineTo(0, 18); g.stroke();
+    g.strokeStyle = `rgba(251, 146, 60, ${0.85 * pulse * light})`;
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.moveTo(-6, -82); g.lineTo(-14, -62); g.lineTo(-32, -52);
+    g.moveTo(6, -78); g.lineTo(18, -56); g.lineTo(40, -44);
+    g.moveTo(-42, -10); g.lineTo(-28, -2); g.lineTo(-38, 12);
+    g.moveTo(42, -10); g.lineTo(30, -2); g.lineTo(38, 14);
+    g.stroke();
+
+    // ---- NIGHTMARE FURNACE EYE CAVITIES (deep hellfire + needle white-hot pupils!) ----
+    const dartX = (snap || pose === 'scare') ? (Math.cos(t * 51) * 4) : Math.sin(t * 1.4) * 2.2;
+    const dartY = snap ? (Math.sin(t * 49) * 2.5) : Math.cos(t * 1.1) * 1.4;
+
+    [-25, 25].forEach((ex, i) => {
+      g.save();
+      g.translate(ex, -34);
+
+      // Cavernous pitch-black furnace hatch eye socket
+      g.fillStyle = '#030101';
+      g.beginPath();
+      g.ellipse(0, 0, 21, i === 0 ? 17 : 19, i === 0 ? 0.16 : -0.16, 0, Math.PI * 2);
+      g.fill();
+
+      // Blazing crimson-to-orange inner inferno ring
+      const eg = g.createRadialGradient(0, 0, 1, 0, 0, 22);
+      eg.addColorStop(0, '#1a0202');
+      eg.addColorStop(0.45, '#ef4444');
+      eg.addColorStop(0.75, '#f97316');
+      eg.addColorStop(1, 'rgba(124,45,18,0)');
+      g.fillStyle = eg;
+      g.globalAlpha = 0.72 + pulse * 0.28;
+      g.beginPath(); g.arc(0, 0, 18 * (0.94 + pulse * 0.1), 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1;
+
+      // Terrifying staring white-hot needle pupil
+      g.fillStyle = '#fef9c3';
+      g.shadowColor = '#f97316';
+      g.shadowBlur = 14;
+      g.beginPath();
+      g.arc(dartX, dartY, pose === 'scare' ? 2.5 : (snap ? 2.2 : 3.4), 0, Math.PI * 2);
+      g.fill();
+      g.shadowBlur = 0;
+
+      // Sooty tar / molten ash tear streaks dripping down cheeks
+      g.fillStyle = 'rgba(10, 4, 3, 0.9)';
+      g.beginPath();
+      g.moveTo(-5, 13); g.lineTo(5, 13); g.lineTo(2, 34 + Math.sin(t * 5 + i) * 4); g.lineTo(-4, 24);
+      g.closePath();
+      g.fill();
+      g.restore();
+    });
+
+    // Heavy menacing sloped brow cowl casting shadow over sockets
+    g.fillStyle = '#120806';
+    g.strokeStyle = '#9a3412';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-56, -56); g.lineTo(-1, -36); g.lineTo(-4, -52); g.lineTo(-56, -68); g.closePath();
+    g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(56, -56); g.lineTo(1, -36); g.lineTo(4, -52); g.lineTo(56, -68); g.closePath();
+    g.fill(); g.stroke();
+
+    // Jagged ripped-open ash-gate furnace maw with crooked spike teeth
+    const open = pose === 'scare'
+      ? 38 + Math.abs(Math.sin(t * 48)) * 14
+      : pose === 'door'
+        ? 20 + (snap ? 12 : 0) + Math.sin(t * 6) * 4
+        : 9 + Math.sin(t * 3) * 3;
+    const mg = g.createLinearGradient(0, -6, 0, 14 + open);
+    mg.addColorStop(0, '#fef08a');
+    mg.addColorStop(0.5, '#f97316');
+    mg.addColorStop(1, '#450a0a');
+    g.fillStyle = mg;
+    g.globalAlpha = pulse;
+    g.beginPath();
+    g.moveTo(-38, -6); g.lineTo(38, -6); g.lineTo(32, 12 + open); g.lineTo(-32, 12 + open);
+    g.closePath(); g.fill();
+    g.globalAlpha = 1;
+
+    // Crooked scorched iron spike bars & fangs
+    g.fillStyle = '#0c0504';
+    for (let x = -30; x <= 30; x += 10) {
+      const len = 10 + (Math.abs(x * 3) % 8);
+      g.beginPath(); g.moveTo(x - 3.5, -7); g.lineTo(x + 3.5, -7); g.lineTo(x, -7 + len + open * 0.25); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x - 3, 13 + open); g.lineTo(x + 3, 13 + open); g.lineTo(x, 13 + open - len * 0.9 - open * 0.2); g.closePath(); g.fill();
     }
     g.restore();
 
-    // Floating embers
+    // Rising embers & soot sparks
     g.fillStyle = '#fdba74';
-    for (let i = 0; i < 6; i++) {
-      const ey = ((t * 55 + i * 31) % 160) - 90;
-      const ex = Math.sin(t * 4 + i * 2) * 58;
-      g.globalAlpha = Math.max(0, 1 - Math.abs(ey) / 95) * light;
-      g.fillRect(ex, -ey, 3, 3);
+    for (let i = 0; i < 9; i++) {
+      const ey = ((t * 64 + i * 27) % 180) - 90;
+      const ex = Math.sin(t * 4.2 + i * 2.1) * 68;
+      g.globalAlpha = Math.max(0, 1 - Math.abs(ey) / 100) * light;
+      g.fillRect(ex, -ey, i % 3 === 0 ? 4 : 2.5, i % 3 === 0 ? 4 : 2.5);
     }
     g.globalAlpha = 1;
     g.restore();
@@ -3003,34 +3515,47 @@
     }
 
     const powerOut = mode === 'blackout';
-    const flicker = powerOut ? 0 : (0.94 + Math.sin(globalTime * 41) * 0.03 + (Math.random() > 0.985 ? -0.25 : 0));
+    const inDanger = Boolean(ai && ((ai.chillerPos === 3 && !leftDoorClosed) || (ai.furnacePos === 3 && !rightDoorClosed) || (ai.coilStage === 4 && !ceilDoorClosed) || tempF >= 90));
+    const brownout = Math.sin(globalTime * 0.73) > 0.92 && Math.sin(globalTime * 29) > 0.1;
+    const flicker = powerOut ? 0 : (brownout ? 0.24 : (0.88 + Math.sin(globalTime * 43) * 0.04 + (Math.random() > 0.965 ? -0.38 : 0)));
 
-    // Back steel wall
+    // Back steel wall (deeper dread shadows)
     const wallGrad = g.createLinearGradient(0, 0, 0, 900);
-    wallGrad.addColorStop(0, powerOut ? '#050709' : '#161f24');
-    wallGrad.addColorStop(0.55, powerOut ? '#06080b' : '#1f2b31');
-    wallGrad.addColorStop(1, powerOut ? '#030506' : '#0d1316');
+    wallGrad.addColorStop(0, powerOut ? '#030406' : '#0d1317');
+    wallGrad.addColorStop(0.55, powerOut ? '#040507' : '#151e23');
+    wallGrad.addColorStop(1, powerOut ? '#020304' : '#070b0d');
     g.fillStyle = wallGrad;
     g.fillRect(0, 0, virtW, 900);
 
+    // Subtle red emergency danger pulse wash when something is right outside
+    if (!powerOut && inDanger) {
+      const rp = 0.08 + Math.abs(Math.sin(globalTime * 4.5)) * 0.16;
+      g.fillStyle = `rgba(185, 28, 28, ${rp})`;
+      g.fillRect(0, 0, virtW, 900);
+    }
+
     // Vertical corrugated galvanized steel ribs
-    g.strokeStyle = powerOut ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)';
+    g.strokeStyle = powerOut ? 'rgba(255,255,255,0.015)' : 'rgba(255,255,255,0.035)';
     g.lineWidth = 4;
     for (let x = 390; x < 1210; x += 48) {
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 900); g.stroke();
     }
 
-    // Wall grime stains & condensation streaks
-    g.fillStyle = 'rgba(0, 0, 0, 0.22)';
-    g.fillRect(420, 0, 18, 420);
-    g.fillRect(1080, 0, 26, 360);
-    g.fillRect(610, 460, 40, 240);
+    // Wall grime stains & dripping condensation streaks
+    g.fillStyle = 'rgba(0, 0, 0, 0.34)';
+    g.fillRect(420, 0, 20, 460);
+    g.fillRect(1080, 0, 28, 400);
+    g.fillRect(610, 420, 44, 290);
+    g.fillStyle = 'rgba(148, 197, 214, 0.18)';
+    const dripY = (globalTime * 36) % 380;
+    g.fillRect(430, dripY, 2, 16);
+    g.fillRect(1092, (dripY + 190) % 380, 2, 14);
 
-    // Overhead fluorescent ceiling cone
+    // Overhead sickly fluorescent ceiling cone (tighter & creepier)
     if (!powerOut) {
-      const tubeGrad = g.createRadialGradient(800, 70, 20, 800, 320, 560);
-      tubeGrad.addColorStop(0, `rgba(186, 238, 224, ${0.28 * flicker})`);
-      tubeGrad.addColorStop(0.5, `rgba(92, 138, 128, ${0.09 * flicker})`);
+      const tubeGrad = g.createRadialGradient(800, 70, 16, 800, 310, 500);
+      tubeGrad.addColorStop(0, `rgba(164, 224, 210, ${0.26 * flicker})`);
+      tubeGrad.addColorStop(0.45, `rgba(68, 110, 102, ${0.08 * flicker})`);
       tubeGrad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = tubeGrad;
       g.fillRect(200, 0, 1200, 900);
@@ -3129,11 +3654,12 @@
       g.font = 'bold 17px "Impact", "Arial Narrow", sans-serif';
       g.textAlign = 'center';
       g.fillText('COLD-STORAGE B4', 0, -78);
-      g.fillStyle = '#eab308';
+      const subliminal = (inDanger || power < 45) && Math.sin(globalTime * 19) > 0.94;
+      g.fillStyle = subliminal ? '#dc2626' : '#eab308';
       g.fillRect(-84, -64, 168, 24);
-      g.fillStyle = '#111';
+      g.fillStyle = subliminal ? '#fff' : '#111';
       g.font = 'bold 13px "Courier New", monospace';
-      g.fillText('WATCH CAM 05', 0, -47);
+      g.fillText(subliminal ? (Math.sin(globalTime * 3) > 0 ? 'IT SEES YOU' : 'NO AIR LEFT') : 'WATCH CAM 05', 0, -47);
       // Stylized fan emblem
       g.save();
       g.translate(0, 12);
@@ -3366,16 +3892,32 @@
     // Monster lurking in doorway!
     if (side === 'left') {
       if (powerOut && mode === 'blackout') {
-        // Eerie glowing pilot eyes blinking in pitch darkness!
+        // Sinister glaring Chiller-01 eye sockets blinking in pitch darkness!
         const blinkOn = Math.sin(globalTime * 11) > -0.25 && blackoutTimer > 1.0;
         if (blinkOn) {
           g.save();
-          g.translate(x + w / 2, y + h * 0.44);
-          g.fillStyle = '#38bdf8';
-          g.shadowColor = '#38bdf8';
-          g.shadowBlur = 22;
-          g.beginPath(); g.arc(-26, 0, 10, 0, Math.PI * 2); g.fill();
-          g.beginPath(); g.arc(26, 0, 10, 0, Math.PI * 2); g.fill();
+          g.translate(x + w / 2 + Math.sin(globalTime * 27) * 2, y + h * 0.44);
+          [-28, 28].forEach((ex, i) => {
+            g.save();
+            g.translate(ex, 0);
+            const eg = g.createRadialGradient(0, 0, 1, 0, 0, 22);
+            eg.addColorStop(0, '#04121b');
+            eg.addColorStop(0.55, '#38bdf8');
+            eg.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = eg;
+            g.beginPath(); g.ellipse(0, 0, 18, 13, i === 0 ? 0.22 : -0.22, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#ffffff';
+            g.shadowColor = '#7dd3fc';
+            g.shadowBlur = 16;
+            g.beginPath(); g.arc(Math.sin(globalTime * 4) * 2, 0, 3.2, 0, Math.PI * 2); g.fill();
+            g.shadowBlur = 0;
+            g.restore();
+          });
+          // Faint predatory mouth fangs glinting below
+          g.fillStyle = 'rgba(186, 230, 253, 0.35)';
+          for (let tx = -24; tx <= 24; tx += 12) {
+            g.beginPath(); g.moveTo(tx - 3, 44); g.lineTo(tx + 3, 44); g.lineTo(tx, 54); g.closePath(); g.fill();
+          }
           g.restore();
         }
       } else if (lightOn && ai && ai.chillerPos === 3) {
@@ -3581,16 +4123,35 @@
     g.restore();
 
     // Phosphor green/cyan night-vision grain & static bands
-    const staticAlpha = 0.08 + staticTimer * 1.6 + camSwitchFlash * 0.35;
-    g.fillStyle = `rgba(180, 255, 210, ${Math.min(0.65, staticAlpha)})`;
-    for (let i = 0; i < (staticTimer > 0 ? 46 : 12); i++) {
-      g.fillRect(Math.random() * w, Math.random() * h, 14 + Math.random() * 140, 2 + Math.random() * 3);
+    const staticAlpha = 0.1 + staticTimer * 1.8 + camSwitchFlash * 0.42;
+    g.fillStyle = `rgba(180, 255, 210, ${Math.min(0.72, staticAlpha)})`;
+    for (let i = 0; i < (staticTimer > 0 ? 64 : 18); i++) {
+      g.fillRect(Math.random() * w, Math.random() * h, 14 + Math.random() * 180, 2 + Math.random() * 3);
+    }
+
+    // Paranoid deep edge vignette inside camera feed
+    const cv = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.24, w / 2, h / 2, Math.max(w, h) * 0.72);
+    cv.addColorStop(0, 'rgba(0,0,0,0)');
+    cv.addColorStop(1, 'rgba(1, 3, 2, 0.68)');
+    g.fillStyle = cv;
+    g.fillRect(0, 0, w, h);
+
+    // Rare subliminal glitch message on cameras when monsters stir
+    if (ai && (ai.chillerPos >= 2 || ai.furnacePos >= 2 || ai.coilStage >= 3) && Math.sin(globalTime * 23) > 0.965) {
+      g.save();
+      g.fillStyle = 'rgba(239, 68, 68, 0.34)';
+      g.font = `bold ${Math.round(Math.min(w, h) * 0.1)}px "Impact", sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const msgs = ['DON\'T BLINK', 'SEAL THE VENTS', 'BEHIND YOU'];
+      g.fillText(msgs[Math.floor(globalTime) % msgs.length], w / 2 + (Math.random() - 0.5) * 16, h * 0.48);
+      g.restore();
     }
 
     // Rolling VHS tracking line
     const rollY = (globalTime * 110) % h;
-    g.fillStyle = 'rgba(200, 255, 220, 0.06)';
-    g.fillRect(0, rollY, w, 26);
+    g.fillStyle = 'rgba(200, 255, 220, 0.08)';
+    g.fillRect(0, rollY, w, 28);
 
     // Camera bezel frame & REC header
     const pad = Math.max(10, Math.min(w, h) * 0.025);
@@ -3631,55 +4192,68 @@
    *  TITLE SCREEN ANIMATED HORROR HALLWAY
    * ========================================================================= */
   function drawTitleScene(g, w, h) {
-    g.fillStyle = '#05090d';
+    g.fillStyle = '#030508';
     g.fillRect(0, 0, w, h);
 
-    const cx = w / 2, cy = h * 0.46;
+    const cx = w / 2, cy = h * 0.44;
     const u = Math.min(w, h) / 480;
+    const showFurnace = Math.floor(globalTime / 4.2) % 2 === 1;
 
-    // Massive moody silhouette duct fan spinning behind title
+    // Massive ominous silhouette exhaust fan spinning slowly behind title
     g.save();
     g.translate(cx, cy);
-    const glow = g.createRadialGradient(0, 0, 20, 0, 0, 320 * u);
-    glow.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-    glow.addColorStop(0.6, 'rgba(14, 42, 54, 0.12)');
+    const glow = g.createRadialGradient(0, 0, 14, 0, 0, 330 * u);
+    if (showFurnace) {
+      glow.addColorStop(0, 'rgba(185, 28, 28, 0.28)');
+      glow.addColorStop(0.55, 'rgba(69, 10, 10, 0.14)');
+    } else {
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+      glow.addColorStop(0.55, 'rgba(8, 47, 73, 0.14)');
+    }
     glow.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = glow;
-    g.beginPath(); g.arc(0, 0, 320 * u, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(0, 0, 330 * u, 0, Math.PI * 2); g.fill();
 
-    g.rotate(globalTime * 0.65);
-    g.fillStyle = '#0b141b';
+    g.rotate(globalTime * 0.48);
+    g.fillStyle = '#060a0e';
     for (let i = 0; i < 6; i++) {
       g.rotate(Math.PI / 3);
-      g.beginPath(); g.ellipse(150 * u, 0, 145 * u, 36 * u, 0.25, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(152 * u, 0, 148 * u, 38 * u, 0.26, 0, Math.PI * 2); g.fill();
     }
     g.restore();
 
-    // Random sinister Chiller-01 / Furnace-9 flash in background!
-    const pulse = Math.sin(globalTime * 1.15);
-    if (pulse > 0.55) {
-      g.save();
-      g.globalAlpha = Math.min(0.62, (pulse - 0.55) * 2.2);
-      if (Math.floor(globalTime / 5) % 2 === 0) {
-        drawChiller(g, cx, cy + 45 * u, 1.55 * u, globalTime, 'door', 1);
-      } else {
-        drawFurnace(g, cx, cy + 45 * u, 1.55 * u, globalTime, 'door', 1);
-      }
-      g.restore();
+    // Unsettling permanent shadow loom + erratic strobe flashes of nightmare monsters!
+    const glitchFlash = Math.sin(globalTime * 19.7) > 0.86 && Math.sin(globalTime * 1.35) > 0.1;
+    const slowPulse = Math.max(0.28, (Math.sin(globalTime * 0.85) + 0.35) * 0.52);
+    g.save();
+    g.globalAlpha = glitchFlash ? 0.94 : slowPulse;
+    const monsterScale = (glitchFlash ? 1.98 : 1.72) * u;
+    if (showFurnace) {
+      drawFurnace(g, cx, cy + 52 * u, monsterScale, globalTime * (glitchFlash ? 1.8 : 1), glitchFlash ? 'scare' : 'door', 1.15);
+    } else {
+      drawChiller(g, cx, cy + 52 * u, monsterScale, globalTime * (glitchFlash ? 1.8 : 1), glitchFlash ? 'scare' : 'door', 1.15);
     }
+    g.restore();
 
-    // Drifting cold mist / dust
-    g.fillStyle = 'rgba(186, 230, 253, 0.22)';
+    // Heavy claustrophobic dark vignette around edges
+    const vig = g.createRadialGradient(cx, cy, 40 * u, cx, cy, Math.max(w, h) * 0.65);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(1,2,4,0.84)');
+    g.fillStyle = vig;
+    g.fillRect(0, 0, w, h);
+
+    // Drifting ash / cold mist
+    g.fillStyle = showFurnace ? 'rgba(253, 186, 116, 0.22)' : 'rgba(186, 230, 253, 0.22)';
     for (const d of dust) {
       const px = (d.x / 1600) * w;
       const py = (d.y / 900) * h;
-      g.beginPath(); g.arc(px, py, d.r * 1.1, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(px, py, d.r * 1.15, 0, Math.PI * 2); g.fill();
     }
 
-    // Subtle VHS jitter slice
-    if (Math.random() > 0.94) {
-      g.fillStyle = 'rgba(125, 211, 252, 0.08)';
-      g.fillRect(0, Math.random() * h, w, 10 + Math.random() * 18);
+    // VHS static tear slices
+    if (Math.random() > 0.89) {
+      g.fillStyle = showFurnace ? 'rgba(239, 68, 68, 0.12)' : 'rgba(125, 211, 252, 0.1)';
+      g.fillRect(0, Math.random() * h, w, 6 + Math.random() * 20);
     }
   }
 
@@ -3771,6 +4345,8 @@
     requestAnimationFrame(loop);
   }
 
+  // Arm eerie haunted title screen soundtrack (plays on first user gesture)
+  Sound.setTension(0.32, true, true);
   // Initial ambient render loop start
   requestAnimationFrame(loop);
 })();
